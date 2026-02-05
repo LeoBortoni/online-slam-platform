@@ -1,0 +1,15 @@
+Treinamento com keyframes do vídeo de treinamento
+  - Reconstrução esparsa 3D: xij, Pi, Xj => só vamos ficar com Pi
+  - Extrai todas as features com seus descritores
+  - Construir a matrix de correspondência
+      cada ponto [x,d] tem uma imagem i e é associado a um ponto 3d j
+  - Reconstroi os pontos 3D usando Pi
+  - Isso vai nos dar um novo conjunto xij,dij,Pi,Xj
+ 
+repete isso para treinamento do mcv e do hub.
+ 
+Duratne a operação
+  - Roda a detecção e calcula os descritores
+  - Identifcar no treinamento qual ponto foi detectado
+  - Isso vai nos permitir criar correspond~encias 2D-3D dos pontos detections
+  - Roda um Pnp para obter a pose de câmera atual

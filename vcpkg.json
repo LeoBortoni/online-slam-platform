@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "nhi",
+  "version": "0.1.0",
+  "builtin-baseline": "b66385232ea2d1b04a15a17351841312f5c6e390",
+  "supports": "x64",
+  "dependencies": [
+    "eigen3",
+    {
+      "name": "opencv4",
+      "default-features": false,
+      "features": [
+        "calib3d",
+        "contrib",
+        "dshow",
+        "ffmpeg",
+        "fs",
+        "gstreamer",
+        "highgui",
+        "intrinsics",
+        "jpeg",
+        "msmf",
+        "png",
+        "thread",
+        "win32ui"
+      ]
+    },
+    "fmt"
+  ]
+}
