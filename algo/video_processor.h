@@ -43,6 +43,7 @@ namespace algo
             VideoFrameData result;
 
             int i = 0;
+            size_t frame_idx = 0;
             while (true)
             {
                 cap.read(frame);
@@ -57,7 +58,7 @@ namespace algo
                     continue;
                 }
 
-                FrameData frame_data{.keypoints{n_features_}};
+                FrameData frame_data{.keypoints{n_features_}, .id = frame_idx};
 
                 cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
 
@@ -74,7 +75,10 @@ namespace algo
                     frame.copyTo(frame_data.frame);
                     result.emplace_back(frame_data);
                 }
+
+                frame_idx++;
             }
+
             return result;
         }
 
