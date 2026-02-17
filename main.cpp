@@ -8,6 +8,7 @@
 #include "algo/video_processor.h"
 #include "algo/keypoints_matcher.h"
 #include "algo/camera_matrix.h"
+#include "algo/tracker.h"
 
 std::filesystem::path GetExePath()
 {
@@ -24,9 +25,11 @@ int main(int argc, char *argv[])
     algo::VideoFrameData video_frame_data = processor.ProcessVideo(video_file).value();
 
     algo::VideoDescriptorsMatches video_descriptor_matches = algo::MatchVideoKeypoints(video_frame_data);
-    algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 100);
+    // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 100);
 
     algo::Camera camera_matrix = algo::GetDefaultCamera(video_file).value();
+
+    auto res = algo::BuildReconstruction(camera_matrix, video_frame_data, video_descriptor_matches);
 
     return 0;
 }

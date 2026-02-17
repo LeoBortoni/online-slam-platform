@@ -13,16 +13,17 @@ namespace algo
 {
     enum class TrackerError
     {
-        kTooFewDescriptors
+        kTooFewDescriptors,
+        kFrameMismatch
     };
 
-    struct BaselineResult
+    struct ChainLink
     {
         CameraPose pose;
-        std::vector<cv::Point3f> points_3d;
+        std::vector<Track> tracks;
     };
 
-    BaselineResult ComputeBaseline(const Camera &camera, const std::pair<FrameData, FrameData> &frame_pair, const FramePairMatches &matches);
+    ChainLink ComputeInitialChainLink(const Camera &camera, const std::pair<FrameData, FrameData> &frame_pair, const FramePairMatches &matches);
 
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
         const Camera &camera,
