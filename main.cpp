@@ -20,12 +20,12 @@ std::filesystem::path GetExePath()
 int main(int argc, char *argv[])
 {
     auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample.mp4").string();
-    algo::VideoProcessor processor(3, 2000);
+    algo::VideoProcessor processor(5, 2000);
 
     algo::VideoFrameData video_frame_data = processor.ProcessVideo(video_file).value();
 
     algo::VideoDescriptorsMatches video_descriptor_matches = algo::MatchVideoKeypoints(video_frame_data);
-    // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 100);
+    // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 1000);
 
     algo::Camera camera_matrix = algo::GetDefaultCamera(video_file).value();
 

@@ -68,6 +68,7 @@ namespace algo
 
     }
 
+    // TODO: validate recoverPose result -> too propicius for bugs
     ChainLink ComputeInitialChainLink(const Camera &camera,
                                       const FrameData &query_frame_data,
                                       const FrameData &train_frame_data,
@@ -76,45 +77,33 @@ namespace algo
         const auto &[pts1, pts2] = GetMatched2DPts(query_frame_data, train_frame_data, matches);
 
         cv::Mat inlier_mask;
-        cv::Mat E = cv::findEssentialMat(
-            pts1, pts2, camera.k, cv::RANSAC, 0.999, 1.0, inlier_mask);
-
-        auto only_epipolar_points = [&inlier_mask](const std::vector<cv::Point2f> &v)
-        {
-            // clang-format off
-            return std::views::iota(size_t{0}, inlier_mask.total()) 
-                   | std::views::filter([&inlier_mask](size_t i){ return inlier_mask.at<uchar>(i) == 1; })
-                   | std::views::transform([&v](size_t i){return v[i];}) 
-                   | std::ranges::to<std::vector<cv::Point2f>>();
-            // clang-format on
-        };
-
-        std::vector<cv::Point2f> filtered_pts1 = only_epipolar_points(pts1);
-        std::vector<cv::Point2f> filtered_pts2 = only_epipolar_points(pts2);
+        cv::Mat E = cv::findEssentialMat(pts1, pts2, camera.k, cv::RANSAC, 0.999, 1.0, inlier_mask);
 
         CameraPose camera_pose;
-        cv::recoverPose(E, filtered_pts1, filtered_pts2, camera.k, camera_pose.rot, camera_pose.t);
+        cv::recoverPose(E, pts1, pts2, camera.k, camera_pose.rot, camera_pose.t, inlier_mask);
 
-        std::vector<cv::Point3f> all_points_3d = Get3Dpts(camera_pose, camera, filtered_pts1, filtered_pts2);
+        std::vector<cv::Point3f> all_points_3d = Get3Dpts(camera_pose, camera, pts1, pts2);
 
-        // clang-format off
-        auto tracks = std::views::iota(size_t{0}, all_points_3d.size())
-                     | std::views::transform([&all_points_3d, 
-                                       &query_frame_data, 
-                                       &train_frame_data,
-                                       &matches](size_t i){
-                        auto query_frame = std::make_pair(query_frame_data.id, 
-                                                          static_cast<size_t>(matches.keypoint_matches[i].queryIdx));
-                        auto train_frame = std::make_pair(train_frame_data.id, 
-                                                         static_cast<size_t>(matches.keypoint_matches[i].trainIdx));
-                        return Track{.pt_3d=all_points_3d[i], .observations={query_frame, train_frame}};
-                     })
-                     | std::ranges::to<std::vector<Track>>();
-        // clang-format on
+        std::vector<Track> tracks;
+        tracks.reserve(all_points_3d.size());
+
+        for (size_t i = 0; i < all_points_3d.size(); ++i)
+        {
+            if (inlier_mask.at<uchar>(i) == 0)
+            {
+                continue;
+            }
+
+            auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].queryIdx));
+            auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].trainIdx));
+            tracks.push_back(Track{.pt_3d = all_points_3d[i], .observations = {query_frame, train_frame}});
+        }
 
         return {.pose = std::move(camera_pose), .tracks = std::move(tracks)};
     }
 
+    // TODO: ComputeInitialChainLink can result in error initial poses. We should iterate through
+    // all matches until find a good starting match that provides a good initial chainlink.
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
         const Camera &camera,
         const VideoFrameData &frames,
@@ -138,7 +127,7 @@ namespace algo
             return std::unexpected(TrackerError::kTooFewDescriptors);
         }
 
-        auto first_match = valid_matches.front();
+        auto first_match = valid_matches[39];
         if (auto res = MapContainsMatchedFrames(frame_data_map, *first_match); !res)
             return std::unexpected(res.error());
 
