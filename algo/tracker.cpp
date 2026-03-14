@@ -7,9 +7,12 @@
 
 #include <opencv2/opencv.hpp>
 #include <fmt/format.h>
+#include <Eigen/Core>
+#include <opencv2/core/eigen.hpp>
 
 #include "core.h"
 #include "tracker.h"
+#include "metrics/reproj_error.h"
 
 namespace algo
 {
@@ -56,7 +59,7 @@ namespace algo
                 points2.push_back(train_frame.keypoints[match.trainIdx].pt);
             }
 
-            return {std::move(points1), std::move(points2)};
+            return {points1, points2};
         }
 
         std::vector<cv::Point3f> TriangulatePts(const CameraPose &pose1,
@@ -195,6 +198,58 @@ namespace algo
             .new_tracks = std::move(tracks)};
     }
 
+    ReprojErrorResult ComputeChainLinkError(const ChainLink &link,
+                                            const Camera &camera,
+                                            const FrameData &train_frame)
+    {
+
+        Eigen::Matrix3d K;
+        cv::cv2eigen(camera.k, K);
+
+        Eigen::Matrix3d R;
+        Eigen::Vector3d t;
+        cv::cv2eigen(link.train_pose.rot, R);
+        cv::cv2eigen(link.train_pose.t, t);
+
+        Eigen::Matrix<double, 3, 4> extrinsics;
+        extrinsics.block<3, 3>(0, 0) = R;
+        extrinsics.col(3) = t;
+        Eigen::Matrix<double, 3, 4> P = K * extrinsics;
+
+        std::vector<Eigen::Vector2d> valid_2d;
+        std::vector<Eigen::Vector3d> valid_3d;
+        valid_2d.reserve(link.new_tracks.size());
+        valid_3d.reserve(link.new_tracks.size());
+
+        for (const auto &track : link.new_tracks)
+        {
+
+            KeyPointID kp_id = track.observations.at(link.train_frame);
+            const cv::Point2f &pt_2d = train_frame.keypoints[kp_id].pt;
+
+            valid_2d.emplace_back(pt_2d.x, pt_2d.y);
+            valid_3d.emplace_back(track.pt_3d.x, track.pt_3d.y, track.pt_3d.z);
+        }
+
+        Eigen::Matrix2Xd pts_2d(2, valid_2d.size());
+        Eigen::Matrix3Xd pts_3d(3, valid_3d.size());
+
+        for (size_t i = 0; i < valid_2d.size(); ++i)
+        {
+            pts_2d.col(i) = valid_2d[i];
+            pts_3d.col(i) = valid_3d[i];
+        }
+
+        std::optional<ReprojErrorResult> result = ReprojectionError(pts_2d, pts_3d, P);
+
+        if (result.has_value())
+        {
+            return result.value();
+        }
+
+        return {-1, -1};
+    }
+
     std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Camera &camera,
                                                                     const ChainLink &initial_link,
                                                                     const FrameDataMap &frame_map,
@@ -237,12 +292,17 @@ namespace algo
 
             std::vector<Track> new_tracks = TriangulateNewTracks(camera, query_view, train_view, matches_recongnition.untracked);
 
+            ChainLink link{.query_frame = match->query_frame,
+                           .train_frame = match->train_frame,
+                           .train_pose = train_view.pose,
+                           .known_matches = std::move(known_matches),
+                           .new_tracks = std::move(new_tracks)};
+
+            ReprojErrorResult error = ComputeChainLinkError(link, camera, *frame_map.at(link.train_frame));
+            std::cout << std::format("Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
+
             // Novos pontos triangulados nao tem match com na proxima iteração?
-            recon_map.AddChainLink({.query_frame = match->query_frame,
-                                    .train_frame = match->train_frame,
-                                    .train_pose = train_view.pose,
-                                    .known_matches = std::move(known_matches),
-                                    .new_tracks = std::move(new_tracks)});
+            recon_map.AddChainLink(link);
         }
 
         return recon_map;
@@ -282,6 +342,10 @@ namespace algo
         }
 
         ChainLink initial_link = ComputeInitialChainLink(camera, *frame_data_map[first_match->query_frame], *frame_data_map[first_match->train_frame], *first_match);
+
+        // Calculate and print the reprojection error
+        ReprojErrorResult error = ComputeChainLinkError(initial_link, camera, *frame_data_map[initial_link.train_frame]);
+        std::cout << std::format("Initial Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
 
         std::cout << "Initial chainlink: " << std::endl;
         std::cout << initial_link.train_pose.t << std::endl;

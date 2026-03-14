@@ -5,6 +5,7 @@
   "builtin-baseline": "b66385232ea2d1b04a15a17351841312f5c6e390",
   "supports": "x64",
   "dependencies": [
+    "gtest",
     "eigen3",
     {
       "name": "opencv4",

@@ -3,7 +3,7 @@
 #include <vector>
 #include <opencv2/opencv.hpp>
 
-#include <algo/core.h>
+#include "core.h"
 
 namespace algo
 {
