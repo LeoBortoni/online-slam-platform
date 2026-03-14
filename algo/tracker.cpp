@@ -15,46 +15,19 @@ namespace algo
 {
     namespace
     {
-        std::pair<std::vector<cv::Point2f>, std::vector<cv::Point2f>> GetMatched2DPts(
-            const FrameData &query_frame_data,
-            const FrameData &train_frame_data,
-            const FramePairMatches &matches)
+        using FrameDataMap = std::map<FrameID, const FrameData *const>;
+
+        struct View
         {
-            std::vector<cv::Point2f> points1;
-            std::vector<cv::Point2f> points2;
-            points1.reserve(matches.keypoint_matches.size());
-            points2.reserve(matches.keypoint_matches.size());
+            const FrameData &frame_data;
+            const CameraPose &pose;
+        };
 
-            for (const auto &match : matches.keypoint_matches)
-            {
-                points1.push_back(query_frame_data.keypoints[match.queryIdx].pt);
-                points2.push_back(train_frame_data.keypoints[match.trainIdx].pt);
-            }
-
-            return {std::move(points1), std::move(points2)};
-        }
-
-        std::vector<cv::Point3f> TriangulatePts(const CameraPose &camera_pose1,
-                                                const CameraPose &camera_pose2,
-                                                const Camera &camera,
-                                                const std::vector<cv::Point2f> &pts1,
-                                                const std::vector<cv::Point2f> &pts2)
+        struct MatchRecognition
         {
-            cv::Mat P1;
-            cv::hconcat(camera_pose1.rot, camera_pose1.t, P1);
-            P1 = camera.k * P1;
-
-            cv::Mat P2;
-            cv::hconcat(camera_pose2.rot, camera_pose2.t, P2);
-            P2 = camera.k * P2;
-
-            cv::Mat points4D;
-            cv::triangulatePoints(P1, P2, pts1, pts2, points4D);
-
-            std::vector<cv::Point3f> all_points_3d;
-            cv::convertPointsFromHomogeneous(points4D.t(), all_points_3d);
-            return all_points_3d;
-        }
+            std::vector<cv::DMatch> tracked;
+            std::vector<cv::DMatch> untracked;
+        };
 
         std::expected<void, TrackerError> MapContainsMatchedFrames(const std::map<FrameID, const FrameData *const> &map, const FramePairMatches &match)
         {
@@ -67,111 +40,132 @@ namespace algo
             return {};
         };
 
-        using FrameDataMap = std::map<FrameID, const FrameData *const>;
-        using TrackMap = std::map<std::pair<FrameID, KeyPointID>, TrackID>;
-        using TrackingCanditates = std::vector<std::pair<TrackID, KeyPointID>>;
-
-        std::tuple<std::vector<cv::Point3f>, std::vector<cv::Point2f>, TrackingCanditates> GetPoints3d2dFromMatch(const FrameData &train_frame_data, const FramePairMatches &match, const TrackMap &track_map, const ReconstructionMap &recon_map)
+        std::pair<std::vector<cv::Point2f>, std::vector<cv::Point2f>> GetMatched2DPts(
+            const FrameData &query_frame,
+            const FrameData &train_frame,
+            const std::vector<cv::DMatch> &matches)
         {
-            std::vector<cv::Point3f> object_points_3d;
-            std::vector<cv::Point2f> image_points_2d;
-            std::vector<std::pair<TrackID, KeyPointID>> tracking_candidates;
+            std::vector<cv::Point2f> points1;
+            std::vector<cv::Point2f> points2;
+            points1.reserve(matches.size());
+            points2.reserve(matches.size());
+
+            for (const auto &match : matches)
+            {
+                points1.push_back(query_frame.keypoints[match.queryIdx].pt);
+                points2.push_back(train_frame.keypoints[match.trainIdx].pt);
+            }
+
+            return {std::move(points1), std::move(points2)};
+        }
+
+        std::vector<cv::Point3f> TriangulatePts(const CameraPose &pose1,
+                                                const CameraPose &pose2,
+                                                const Camera &camera,
+                                                const std::vector<cv::Point2f> &pts1,
+                                                const std::vector<cv::Point2f> &pts2)
+        {
+            cv::Mat P1;
+            cv::hconcat(pose1.rot, pose1.t, P1);
+            P1 = camera.k * P1;
+
+            cv::Mat P2;
+            cv::hconcat(pose2.rot, pose2.t, P2);
+            P2 = camera.k * P2;
+
+            cv::Mat points4D;
+            cv::triangulatePoints(P1, P2, pts1, pts2, points4D);
+
+            std::vector<cv::Point3f> all_points_3d;
+            cv::convertPointsFromHomogeneous(points4D.t(), all_points_3d);
+            return all_points_3d;
+        }
+
+        MatchRecognition RecognizeKnownFeatures(const FramePairMatches &match, const ReconstructionMap &recon_map)
+        {
+            MatchRecognition recognition;
 
             for (const auto &kp_match : match.keypoint_matches)
             {
-
-                KeyPointID query_kp = kp_match.queryIdx;
-                KeyPointID train_kp = kp_match.trainIdx;
-                std::pair<FrameID, KeyPointID> matched_kp{match.query_frame, query_kp};
-
-                if (track_map.contains(matched_kp))
+                if (recon_map.GetTrackID(match.query_frame, kp_match.queryIdx).has_value())
                 {
-                    TrackID track_id = track_map.at(matched_kp);
-                    object_points_3d.push_back(recon_map.tracks.at(track_id).pt_3d);
-                    image_points_2d.push_back(train_frame_data.keypoints.at(train_kp).pt);
-                    tracking_candidates.push_back({track_id, train_kp});
+                    recognition.tracked.push_back(kp_match);
+                }
+                else
+                {
+                    recognition.untracked.push_back(kp_match);
                 }
             }
-
-            return {std::move(object_points_3d), std::move(image_points_2d), std::move(tracking_candidates)};
+            return recognition;
         }
 
-        std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Camera &camera, const ChainLink &initial_link, const FrameDataMap &frame_data_map, const std::span<const FramePairMatches *> &valid_matches)
+        std::pair<std::vector<cv::Point3f>, std::vector<cv::Point2f>> RetriveTrackedPnP(const std::vector<cv::DMatch> &tracked_matches, FrameID frame_query_id, const FrameData &train_frame, const ReconstructionMap &recon_map)
         {
-            ReconstructionMap recon_map;
-            auto initial_match = valid_matches.front();
-            recon_map.camera_poses[initial_match->query_frame] = {cv::Mat::eye(3, 3, CV_64F), cv::Mat::zeros(3, 1, CV_64F)};
-            recon_map.camera_poses[initial_match->train_frame] = initial_link.pose;
+            std::vector<cv::Point3f> obj_pts;
+            std::vector<cv::Point2f> img_pts;
 
-            TrackID next_track_id = 0;
-            TrackMap track_map;
-            auto fill_track_map = [&track_map](const Track &track, TrackID id)
-            {
-                for (const auto &frame_id_kp_pair : track.observations)
-                {
-                    track_map[frame_id_kp_pair] = id;
-                }
-            };
+            obj_pts.reserve(tracked_matches.size());
+            img_pts.reserve(tracked_matches.size());
 
-            for (const Track &track : initial_link.tracks)
+            for (const auto &kp_match : tracked_matches)
             {
-                recon_map.tracks[next_track_id] = track;
-                fill_track_map(track, next_track_id);
-                next_track_id++;
+                TrackID tid = recon_map.GetTrackID(frame_query_id, kp_match.queryIdx).value();
+                obj_pts.push_back(recon_map.GetTrack(tid).pt_3d);
+                img_pts.push_back(train_frame.keypoints[kp_match.trainIdx].pt);
             }
-
-            for (size_t i = 1; i < valid_matches.size(); ++i)
-            {
-                const FramePairMatches *match = valid_matches[i];
-                if (auto res = MapContainsMatchedFrames(frame_data_map, *match); !res)
-                {
-                    return std::unexpected(res.error());
-                }
-
-                const FrameData *const query_frame_data = frame_data_map.at(match->query_frame);
-                const FrameData *const train_frame_data = frame_data_map.at(match->train_frame);
-
-                const auto &[obj_3d_pts, img_2d_pts, tracking_candiates] = GetPoints3d2dFromMatch(*train_frame_data, *match, track_map, recon_map);
-
-                if (obj_3d_pts.size() < 6)
-                {
-                    std::cout << std::format("Lost tracking at frame: {}", query_frame_data->id) << std::endl;
-                    break;
-                }
-
-                cv::Mat rvec, tvec;
-                std::vector<int> pnp_inliers;
-                cv::solvePnPRansac(obj_3d_pts, img_2d_pts, camera.k, cv::noArray(),
-                                   rvec, tvec, false, 100, 8.0f, 0.99, pnp_inliers);
-
-                cv::Mat R;
-                cv::Rodrigues(rvec, R);
-
-                recon_map.camera_poses[train_frame_data->id] = {R, tvec};
-
-                for (int inlier_idx : pnp_inliers)
-                {
-                    const auto &[track_id, train_kp] = tracking_candiates[inlier_idx];
-                    recon_map.tracks[track_id].observations[train_frame_data->id] = train_kp;
-                    track_map[{train_frame_data->id, train_kp}] = track_id;
-                }
-
-                // Todos os pontos de train frame data que não foram linkados na etapa acima
-                // deverão ser triangulados, novos tracks sao entao criados
-                        }
-
-            return recon_map;
+            return {std::move(obj_pts), std::move(img_pts)};
         }
 
+        std::optional<std::pair<CameraPose, std::vector<int>>> EstimateCameraPose(const std::vector<cv::Point3f> &pts_3d,
+                                                                                  const std::vector<cv::Point2f> &pts_2d,
+                                                                                  const Camera &camera)
+        {
+            if (pts_3d.size() < 6)
+            {
+                return std::nullopt;
+            }
+
+            std::vector<int> inliers;
+            cv::Mat rvec, tvec;
+            cv::solvePnPRansac(pts_3d, pts_2d, camera.k, cv::noArray(),
+                               rvec, tvec, false, 100, 8.0f, 0.99, inliers);
+
+            cv::Mat R;
+            cv::Rodrigues(rvec, R);
+            return std::make_pair(std::move(CameraPose{R, tvec}), std::move(inliers));
+        }
+
+        std::vector<Track> TriangulateNewTracks(const Camera &camera, const View &query, const View &train, const std::vector<cv::DMatch> &untracked)
+        {
+            const auto &[pts1, pts2] = GetMatched2DPts(query.frame_data, train.frame_data, untracked);
+
+            if (pts1.empty())
+            {
+                return {};
+            }
+
+            std::vector<cv::Point3f> points_3d = TriangulatePts(query.pose, train.pose, camera, pts1, pts2);
+            std::vector<Track> tracks;
+
+            for (size_t i = 0; i < points_3d.size(); ++i)
+            {
+                if (points_3d[i].z > 0)
+                {
+                    auto q_obs = std::make_pair(query.frame_data.id, static_cast<size_t>(untracked[i].queryIdx));
+                    auto t_obs = std::make_pair(train.frame_data.id, static_cast<size_t>(untracked[i].trainIdx));
+                    tracks.push_back(Track{.pt_3d = points_3d[i], .observations = {q_obs, t_obs}});
+                }
+            }
+            return tracks;
+        }
     }
 
-    // TODO: validate recoverPose result -> too propicius for bugs
     ChainLink ComputeInitialChainLink(const Camera &camera,
                                       const FrameData &query_frame_data,
                                       const FrameData &train_frame_data,
                                       const FramePairMatches &matches)
     {
-        const auto &[pts1, pts2] = GetMatched2DPts(query_frame_data, train_frame_data, matches);
+        auto [pts1, pts2] = GetMatched2DPts(query_frame_data, train_frame_data, matches.keypoint_matches);
 
         cv::Mat inlier_mask;
         cv::Mat E = cv::findEssentialMat(pts1, pts2, camera.k, cv::RANSAC, 0.999, 1.0, inlier_mask);
@@ -183,66 +177,116 @@ namespace algo
         std::vector<cv::Point3f> all_points_3d = TriangulatePts(initial_pose, camera_pose, camera, pts1, pts2);
 
         std::vector<Track> tracks;
-        tracks.reserve(all_points_3d.size());
-
         for (size_t i = 0; i < all_points_3d.size(); ++i)
         {
-            if (inlier_mask.at<uchar>(i) == 0)
+            if (inlier_mask.at<uchar>(i) == 1)
             {
-                continue;
+                auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].queryIdx));
+                auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].trainIdx));
+                tracks.push_back(Track{.pt_3d = all_points_3d[i], .observations = {query_frame, train_frame}});
             }
-
-            auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].queryIdx));
-            auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].trainIdx));
-            tracks.push_back(Track{.pt_3d = all_points_3d[i], .observations = {query_frame, train_frame}});
         }
 
-        return {.pose = std::move(camera_pose), .tracks = std::move(tracks)};
+        return {
+            .query_frame = query_frame_data.id,
+            .train_frame = train_frame_data.id,
+            .train_pose = std::move(camera_pose),
+            .known_matches = {},
+            .new_tracks = std::move(tracks)};
     }
 
-    // TODO: ComputeInitialChainLink can result in error initial poses. We should iterate through
-    // all matches until find a good starting match that provides a good initial chainlink.
-    // TODO: reconstruction map should consider all the valid frames, not just from E->forth.
+    std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Camera &camera,
+                                                                    const ChainLink &initial_link,
+                                                                    const FrameDataMap &frame_map,
+                                                                    const std::span<const FramePairMatches *const> &valid_matches)
+    {
+        ReconstructionMap recon_map(initial_link.query_frame, {cv::Mat::eye(3, 3, CV_64F), cv::Mat::zeros(3, 1, CV_64F)});
+        recon_map.AddChainLink(initial_link);
+
+        for (size_t i = 1; i < valid_matches.size(); ++i)
+        {
+            const FramePairMatches *match = valid_matches[i];
+            if (auto res = MapContainsMatchedFrames(frame_map, *match); !res)
+            {
+                return std::unexpected(res.error());
+            }
+
+            const FrameData &query_frame = *frame_map.at(match->query_frame);
+            const FrameData &train_frame = *frame_map.at(match->train_frame);
+
+            MatchRecognition matches_recongnition = RecognizeKnownFeatures(*match, recon_map);
+            const auto &[tracked_3d_pts, train_2d_pts] = RetriveTrackedPnP(matches_recongnition.tracked, query_frame.id, train_frame, recon_map);
+            auto pose_result_opt = EstimateCameraPose(tracked_3d_pts, train_2d_pts, camera);
+
+            if (!pose_result_opt)
+            {
+                std::cout << std::format("Lost tracking at frame: {}", query_frame.id) << std::endl;
+                break;
+            }
+
+            const auto &[train_pose, pnp_inliers] = pose_result_opt.value();
+
+            std::vector<cv::DMatch> known_matches;
+            for (int idx : pnp_inliers)
+            {
+                known_matches.push_back(matches_recongnition.tracked[idx]);
+            }
+
+            View query_view{query_frame, recon_map.GetPose(query_frame.id)};
+            View train_view{train_frame, train_pose};
+
+            std::vector<Track> new_tracks = TriangulateNewTracks(camera, query_view, train_view, matches_recongnition.untracked);
+
+            // Novos pontos triangulados nao tem match com na proxima iteração?
+            recon_map.AddChainLink({.query_frame = match->query_frame,
+                                    .train_frame = match->train_frame,
+                                    .train_pose = train_view.pose,
+                                    .known_matches = std::move(known_matches),
+                                    .new_tracks = std::move(new_tracks)});
+        }
+
+        return recon_map;
+    }
+
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
         const Camera &camera,
         const VideoFrameData &frames,
         const VideoDescriptorsMatches &descriptor_matches)
     {
-        // clang-format off
-        FrameDataMap frame_data_map = frames 
-        | std::views::transform([](const FrameData &fd){ return std::make_pair(fd.id, &fd); }) 
-        | std::ranges::to<std::map<FrameID, const FrameData * const>>();
-        // clang-format on
+        std::map<FrameID, const FrameData *const> frame_data_map;
+        for (const auto &fd : frames)
+        {
+            frame_data_map.insert({fd.id, &fd});
+        }
 
-        // clang-format off
-        std::vector<const FramePairMatches*> valid_matches = descriptor_matches.matches
-                            | std::views::filter([](const auto &v){ return v.has_value(); })
-                            | std::views::transform([](const auto &v){return &(v.value());})
-                            | std::ranges::to<std::vector<const FramePairMatches*>>();
-        // clang-format on
+        std::vector<const FramePairMatches *> valid_matches;
+        for (const auto &m : descriptor_matches.matches)
+        {
+            if (m.has_value())
+            {
+                valid_matches.push_back(&m.value());
+            }
+        }
 
         if (valid_matches.size() < 3)
         {
             return std::unexpected(TrackerError::kTooFewDescriptors);
         }
 
-        size_t idx = 39;
-        auto first_match = valid_matches[idx];
+        size_t idx = 0;
+        const FramePairMatches *first_match = valid_matches[idx];
+
         if (auto res = MapContainsMatchedFrames(frame_data_map, *first_match); !res)
+        {
             return std::unexpected(res.error());
+        }
 
-        auto ptr_query_frame = frame_data_map[first_match->query_frame];
-        auto ptr_train_frame = frame_data_map[first_match->train_frame];
-
-        ChainLink first_link = std::move(ComputeInitialChainLink(camera, *ptr_query_frame, *ptr_train_frame, *first_match));
+        ChainLink initial_link = ComputeInitialChainLink(camera, *frame_data_map[first_match->query_frame], *frame_data_map[first_match->train_frame], *first_match);
 
         std::cout << "Initial chainlink: " << std::endl;
-        std::cout << first_link.pose.t << std::endl;
-        std::cout << first_link.pose.rot << std::endl;
+        std::cout << initial_link.train_pose.t << std::endl;
+        std::cout << initial_link.train_pose.rot << std::endl;
 
-        auto recon_map = std::move(ReconstructScene(camera, first_link, frame_data_map, std::span(valid_matches).subspan(idx)));
-
-        return recon_map;
+        return ReconstructScene(camera, initial_link, frame_data_map, std::span(valid_matches).subspan(idx));
     }
-
 }

@@ -9,6 +9,7 @@
 #include "algo/keypoints_matcher.h"
 #include "algo/camera_matrix.h"
 #include "algo/tracker.h"
+#include "algo/cloud_vizualizer.h"
 
 std::filesystem::path GetExePath()
 {
@@ -20,6 +21,9 @@ std::filesystem::path GetExePath()
 int main(int argc, char *argv[])
 {
     auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample.mp4").string();
+    //  auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample2.mp4").string();
+    // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video.mp4").string();
+    // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video2.avi").string();
     algo::VideoProcessor processor(5, 2000);
 
     algo::VideoFrameData video_frame_data = processor.ProcessVideo(video_file).value();
@@ -30,6 +34,7 @@ int main(int argc, char *argv[])
     algo::Camera camera_matrix = algo::GetDefaultCamera(video_file).value();
 
     auto res = algo::BuildReconstruction(camera_matrix, video_frame_data, video_descriptor_matches);
+    algo::vizualizer::PlotReconstruction(res.value(), camera_matrix);
 
     return 0;
 }

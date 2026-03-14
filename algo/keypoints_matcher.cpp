@@ -43,7 +43,7 @@ namespace algo
 
     // TODO: loop closure
     // TODO: Because ORB is the detector, the matcher must be NORM_HAMMING (?)
-    VideoDescriptorsMatches MatchVideoKeypoints(const VideoFrameData &video_frame_data, const float matching_thres_ratio = 0.1f)
+    VideoDescriptorsMatches MatchVideoKeypoints(const VideoFrameData &video_frame_data, const float matching_thres_ratio)
     {
         auto matcher = cv::BFMatcher::create(cv::NORM_HAMMING, false);
 
@@ -70,13 +70,13 @@ namespace algo
 
             // clang-format off
             auto frame_good_matches = matches 
-                                    | std::views::filter(
-                                        [thres = matching_thres_ratio](const KnnMatches &matches){
-                                        assert(matches.size() == 2);
-                                        const float quality_ratio = matches.front().distance / matches.back().distance; 
-                                        return quality_ratio <= thres; })
-                                    | std::views::transform([](const KnnMatches &matches) -> cv::DMatch { return matches.front();})
-                                    | std::ranges::to<std::vector<cv::DMatch>>();
+                | std::views::filter(
+                    [thres = matching_thres_ratio](const KnnMatches &matches){
+                    assert(matches.size() == 2);
+                    const float quality_ratio = matches.front().distance / matches.back().distance; 
+                    return quality_ratio <= thres; })
+                | std::views::transform([](const KnnMatches &matches) -> cv::DMatch { return matches.front();})
+                | std::ranges::to<std::vector<cv::DMatch>>();
             // clang-format on
             FramePairMatches frame_pair_matches{.query_frame = frame_i.id,
                                                 .train_frame = frame_i_plus_1.id,

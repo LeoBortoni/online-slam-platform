@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(OpenCV CONFIG REQUIRED)
 find_package(fmt REQUIRED)
+find_package(rerun_sdk CONFIG REQUIRED)
 
 add_definitions(-DNOMINMAX)
 
@@ -34,4 +35,5 @@ target_link_libraries(
     opencv_features2d
     opencv_calib3d
     fmt::fmt
+    rerun_sdk
 )

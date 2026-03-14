@@ -3,7 +3,6 @@
 #include <vector>
 #include <optional>
 #include <map>
-
 #include <opencv2/opencv.hpp>
 
 namespace algo
@@ -24,18 +23,6 @@ namespace algo
     using TrackID = size_t;
     using KeyPointID = size_t;
 
-    struct Track
-    {
-        cv::Point3f pt_3d;
-        std::map<FrameID, KeyPointID> observations;
-    };
-
-    struct ReconstructionMap
-    {
-        std::map<FrameID, CameraPose> camera_poses;
-        std::map<TrackID, Track> tracks;
-    };
-
     struct FrameData
     {
         std::vector<cv::KeyPoint> keypoints;
@@ -46,7 +33,6 @@ namespace algo
 
     using VideoFrameData = std::vector<FrameData>;
 
-    // Amount of matches between a frame pair
     struct FramePairMatches
     {
         FrameID query_frame;
@@ -54,7 +40,6 @@ namespace algo
         std::vector<cv::DMatch> keypoint_matches;
     };
 
-    // for each frame-pair that has description at all, a vector of all the matches between the frame-pair
     struct VideoDescriptorsMatches
     {
         std::vector<std::optional<FramePairMatches>> matches;
