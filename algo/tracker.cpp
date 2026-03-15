@@ -1,3 +1,4 @@
+#include <Eigen/Dense> // MUST be included before OpenCV Eigen bridge
 #include <vector>
 #include <optional>
 #include <expected>
@@ -6,9 +7,8 @@
 #include <iostream>
 
 #include <opencv2/opencv.hpp>
-#include <fmt/format.h>
-#include <Eigen/Core>
 #include <opencv2/core/eigen.hpp>
+#include <fmt/format.h>
 
 #include "core.h"
 #include "tracker.h"
@@ -62,26 +62,69 @@ namespace algo
             return {points1, points2};
         }
 
-        std::vector<cv::Point3f> TriangulatePts(const CameraPose &pose1,
-                                                const CameraPose &pose2,
-                                                const Camera &camera,
-                                                const std::vector<cv::Point2f> &pts1,
-                                                const std::vector<cv::Point2f> &pts2)
+        std::pair<std::vector<cv::Point3f>, std::vector<bool>> TriangulatePts(
+            const CameraPose &pose1,
+            const CameraPose &pose2,
+            const Camera &camera,
+            const std::vector<cv::Point2f> &pts1,
+            const std::vector<cv::Point2f> &pts2)
         {
-            cv::Mat P1;
-            cv::hconcat(pose1.rot, pose1.t, P1);
-            P1 = camera.k * P1;
+            // 1. Force everything to CV_64F to prevent matrix math crashes
+            cv::Mat k_64f, r1_64f, t1_64f, r2_64f, t2_64f;
+            camera.k.convertTo(k_64f, CV_64F);
+            pose1.rot.convertTo(r1_64f, CV_64F);
+            pose1.t.convertTo(t1_64f, CV_64F);
+            pose2.rot.convertTo(r2_64f, CV_64F);
+            pose2.t.convertTo(t2_64f, CV_64F);
 
-            cv::Mat P2;
-            cv::hconcat(pose2.rot, pose2.t, P2);
-            P2 = camera.k * P2;
+            cv::Mat P1, P2;
+            cv::hconcat(r1_64f, t1_64f, P1);
+            cv::hconcat(r2_64f, t2_64f, P2);
 
             cv::Mat points4D;
-            cv::triangulatePoints(P1, P2, pts1, pts2, points4D);
+            cv::triangulatePoints(k_64f * P1, k_64f * P2, pts1, pts2, points4D);
 
             std::vector<cv::Point3f> all_points_3d;
             cv::convertPointsFromHomogeneous(points4D.t(), all_points_3d);
-            return all_points_3d;
+
+            // 2. Build the Validity Mask (Cheirality and Error bounds)
+            std::vector<bool> valid_mask(all_points_3d.size(), false);
+            const double MAX_REPROJ_ERR = 3.0; // Drop points worse than 3 pixels
+            const double MIN_DEPTH = 0.05;     // Drop points closer than 5cm to lens
+
+            for (size_t i = 0; i < all_points_3d.size(); ++i)
+            {
+                cv::Mat pt_3d = (cv::Mat_<double>(3, 1) << all_points_3d[i].x, all_points_3d[i].y, all_points_3d[i].z);
+
+                // --- CAMERA 1 CHECK ---
+                cv::Mat pt_local1 = r1_64f * pt_3d + t1_64f;
+                double z1 = pt_local1.at<double>(2, 0);
+                if (z1 < MIN_DEPTH)
+                    continue;
+
+                cv::Mat proj1 = k_64f * pt_local1;
+                double u1 = proj1.at<double>(0, 0) / z1;
+                double v1 = proj1.at<double>(1, 0) / z1;
+                if (std::hypot(u1 - pts1[i].x, v1 - pts1[i].y) > MAX_REPROJ_ERR)
+                    continue;
+
+                // --- CAMERA 2 CHECK ---
+                cv::Mat pt_local2 = r2_64f * pt_3d + t2_64f;
+                double z2 = pt_local2.at<double>(2, 0);
+                if (z2 < MIN_DEPTH)
+                    continue;
+
+                cv::Mat proj2 = k_64f * pt_local2;
+                double u2 = proj2.at<double>(0, 0) / z2;
+                double v2 = proj2.at<double>(1, 0) / z2;
+                if (std::hypot(u2 - pts2[i].x, v2 - pts2[i].y) > MAX_REPROJ_ERR)
+                    continue;
+
+                // Passed all geometry and error tests
+                valid_mask[i] = true;
+            }
+
+            return {all_points_3d, valid_mask};
         }
 
         MatchRecognition RecognizeKnownFeatures(const FramePairMatches &match, const ReconstructionMap &recon_map)
@@ -147,12 +190,12 @@ namespace algo
                 return {};
             }
 
-            std::vector<cv::Point3f> points_3d = TriangulatePts(query.pose, train.pose, camera, pts1, pts2);
+            auto [points_3d, valid_mask] = TriangulatePts(query.pose, train.pose, camera, pts1, pts2);
             std::vector<Track> tracks;
 
             for (size_t i = 0; i < points_3d.size(); ++i)
             {
-                if (points_3d[i].z > 0)
+                if (valid_mask[i])
                 {
                     auto q_obs = std::make_pair(query.frame_data.id, static_cast<size_t>(untracked[i].queryIdx));
                     auto t_obs = std::make_pair(train.frame_data.id, static_cast<size_t>(untracked[i].trainIdx));
@@ -177,12 +220,14 @@ namespace algo
         cv::recoverPose(E, pts1, pts2, camera.k, camera_pose.rot, camera_pose.t, inlier_mask);
 
         CameraPose initial_pose{cv::Mat::eye(3, 3, CV_64F), cv::Mat::zeros(3, 1, CV_64F)};
-        std::vector<cv::Point3f> all_points_3d = TriangulatePts(initial_pose, camera_pose, camera, pts1, pts2);
+
+        auto [all_points_3d, valid_mask] = TriangulatePts(initial_pose, camera_pose, camera, pts1, pts2);
 
         std::vector<Track> tracks;
         for (size_t i = 0; i < all_points_3d.size(); ++i)
         {
-            if (inlier_mask.at<uchar>(i) == 1)
+            // Point must pass both OpenCV's RANSAC and our rigid geometry checks
+            if (inlier_mask.at<uchar>(i) == 1 && valid_mask[i])
             {
                 auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].queryIdx));
                 auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].trainIdx));
@@ -202,6 +247,10 @@ namespace algo
                                             const Camera &camera,
                                             const FrameData &train_frame)
     {
+        if (link.new_tracks.empty())
+        {
+            return {0.0, 0.0};
+        }
 
         Eigen::Matrix3d K;
         cv::cv2eigen(camera.k, K);
@@ -223,12 +272,20 @@ namespace algo
 
         for (const auto &track : link.new_tracks)
         {
+            auto obs_it = track.observations.find(link.train_frame);
+            if (obs_it != track.observations.end())
+            {
+                KeyPointID kp_id = obs_it->second;
+                const cv::Point2f &pt_2d = train_frame.keypoints[kp_id].pt;
 
-            KeyPointID kp_id = track.observations.at(link.train_frame);
-            const cv::Point2f &pt_2d = train_frame.keypoints[kp_id].pt;
+                valid_2d.emplace_back(pt_2d.x, pt_2d.y);
+                valid_3d.emplace_back(track.pt_3d.x, track.pt_3d.y, track.pt_3d.z);
+            }
+        }
 
-            valid_2d.emplace_back(pt_2d.x, pt_2d.y);
-            valid_3d.emplace_back(track.pt_3d.x, track.pt_3d.y, track.pt_3d.z);
+        if (valid_2d.empty())
+        {
+            return {0.0, 0.0};
         }
 
         Eigen::Matrix2Xd pts_2d(2, valid_2d.size());
@@ -247,7 +304,7 @@ namespace algo
             return result.value();
         }
 
-        return {-1, -1};
+        return {-1.0, -1.0};
     }
 
     std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Camera &camera,
@@ -301,7 +358,6 @@ namespace algo
             ReprojErrorResult error = ComputeChainLinkError(link, camera, *frame_map.at(link.train_frame));
             std::cout << std::format("Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
 
-            // Novos pontos triangulados nao tem match com na proxima iteração?
             recon_map.AddChainLink(link);
         }
 
@@ -343,7 +399,6 @@ namespace algo
 
         ChainLink initial_link = ComputeInitialChainLink(camera, *frame_data_map[first_match->query_frame], *frame_data_map[first_match->train_frame], *first_match);
 
-        // Calculate and print the reprojection error
         ReprojErrorResult error = ComputeChainLinkError(initial_link, camera, *frame_data_map[initial_link.train_frame]);
         std::cout << std::format("Initial Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
 
