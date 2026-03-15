@@ -23,9 +23,11 @@ int main(int argc, char *argv[])
     //  auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample2.mp4").string();
     // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video.mp4").string();
     // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video2.avi").string();
-    algo::VideoProcessor processor(5, 2000);
 
-    algo::VideoFrameData video_frame_data = processor.ProcessVideo(video_file).value();
+    algo::OrbFeauturesDetector features_detector(2000);
+    algo::VideoProcessor video_processor(features_detector, 5);
+
+    algo::VideoFrameData video_frame_data = video_processor.ProcessVideo(video_file, false).value();
 
     algo::VideoDescriptorsMatches video_descriptor_matches = algo::MatchVideoKeypoints(video_frame_data);
     // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 1000);
