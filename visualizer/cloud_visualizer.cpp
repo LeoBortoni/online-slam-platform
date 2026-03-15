@@ -1,3 +1,5 @@
+#include "cloud_visualizer.h"
+
 #include <vector>
 #include <iostream>
 #include <string>
@@ -7,10 +9,11 @@
 #include <rerun.hpp>
 
 #include "core.h"
+#include "tracker.h"
 
-namespace algo::vizualizer
+namespace visualizer
 {
-    void PlotReconstruction(const ReconstructionMap &recon_map, const Intrinsics &intrinsics)
+    void PlotReconstruction(const algo::ReconstructionMap &recon_map, const algo::Intrinsics &intrinsics)
     {
         rerun::RecordingStream rec("SfM_Reconstruction");
 

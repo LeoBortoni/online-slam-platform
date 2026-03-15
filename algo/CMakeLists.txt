@@ -32,7 +32,6 @@ target_link_libraries(
     opencv_features2d
     opencv_calib3d
     fmt::fmt
-    rerun_sdk
     Eigen3::Eigen
 )
 
