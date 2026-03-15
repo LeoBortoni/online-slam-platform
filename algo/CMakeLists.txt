@@ -11,7 +11,8 @@ add_library(algo
     core.h
     keypoints_matcher.h
     keypoints_matcher.cpp
-    camera_matrix.h
+    i_intrinsics_estimator.h
+    intrinsics_estimator.cpp
     tracker.cpp
     tracker.h
     metrics/reproj_error.h

@@ -84,7 +84,7 @@ namespace algo
     };
 
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
-        const Camera &camera,
+        const Intrinsics &intrinsics,
         const VideoFrameData &frames,
         const VideoDescriptorsMatches &descriptor_matches);
 }

@@ -44,7 +44,7 @@ namespace algo
         Eigen::Matrix3Xd h_projected_pts = P * pts_3d.colwise().homogeneous();
 
         // --- DEBUGGING BLOCK ---
-        Eigen::RowVectorXd depths = h_projected_pts.row(2); // The Z coordinate
+        Eigen::RowVectorXd depths = h_projected_pts.row(2);
         int behind_camera = (depths.array() <= 0.0).count();
         int near_zero = (depths.array().abs() < 1e-3).count();
 
@@ -57,12 +57,6 @@ namespace algo
 
         Eigen::Matrix2Xd projected_pts = h_projected_pts.colwise().hnormalized();
         Eigen::RowVectorXd distances = (pts_2d - projected_pts).colwise().norm();
-
-        // --- DEBUGGING BLOCK ---
-        double max_err = distances.maxCoeff();
-        std::cout << "[DEBUG] The single WORST reprojection error is: " << max_err << " px\n"
-                  << std::endl;
-        // -----------------------
 
         double mean = distances.mean();
         double std = std::sqrt((distances.array() - mean).square().mean());

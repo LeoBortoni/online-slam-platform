@@ -65,13 +65,16 @@ namespace algo
         std::pair<std::vector<cv::Point3f>, std::vector<bool>> TriangulatePts(
             const CameraPose &pose1,
             const CameraPose &pose2,
-            const Camera &camera,
+            const Intrinsics &intrinsics,
             const std::vector<cv::Point2f> &pts1,
             const std::vector<cv::Point2f> &pts2)
         {
             // 1. Force everything to CV_64F to prevent matrix math crashes
+            cv::Mat k_mat;
+            cv::eigen2cv(intrinsics.K, k_mat);
+
             cv::Mat k_64f, r1_64f, t1_64f, r2_64f, t2_64f;
-            camera.k.convertTo(k_64f, CV_64F);
+            k_mat.convertTo(k_64f, CV_64F);
             pose1.rot.convertTo(r1_64f, CV_64F);
             pose1.t.convertTo(t1_64f, CV_64F);
             pose2.rot.convertTo(r2_64f, CV_64F);
@@ -164,7 +167,7 @@ namespace algo
 
         std::optional<std::pair<CameraPose, std::vector<int>>> EstimateCameraPose(const std::vector<cv::Point3f> &pts_3d,
                                                                                   const std::vector<cv::Point2f> &pts_2d,
-                                                                                  const Camera &camera)
+                                                                                  const Intrinsics &intrinsics)
         {
             if (pts_3d.size() < 6)
             {
@@ -173,7 +176,11 @@ namespace algo
 
             std::vector<int> inliers;
             cv::Mat rvec, tvec;
-            cv::solvePnPRansac(pts_3d, pts_2d, camera.k, cv::noArray(),
+
+            cv::Mat k_mat;
+            cv::eigen2cv(intrinsics.K, k_mat);
+
+            cv::solvePnPRansac(pts_3d, pts_2d, k_mat, cv::noArray(),
                                rvec, tvec, false, 100, 8.0f, 0.99, inliers);
 
             cv::Mat R;
@@ -181,7 +188,7 @@ namespace algo
             return std::make_pair(std::move(CameraPose{R, tvec}), std::move(inliers));
         }
 
-        std::vector<Track> TriangulateNewTracks(const Camera &camera, const View &query, const View &train, const std::vector<cv::DMatch> &untracked)
+        std::vector<Track> TriangulateNewTracks(const Intrinsics &intrinsics, const View &query, const View &train, const std::vector<cv::DMatch> &untracked)
         {
             const auto &[pts1, pts2] = GetMatched2DPts(query.frame_data, train.frame_data, untracked);
 
@@ -190,7 +197,7 @@ namespace algo
                 return {};
             }
 
-            auto [points_3d, valid_mask] = TriangulatePts(query.pose, train.pose, camera, pts1, pts2);
+            auto [points_3d, valid_mask] = TriangulatePts(query.pose, train.pose, intrinsics, pts1, pts2);
             std::vector<Track> tracks;
 
             for (size_t i = 0; i < points_3d.size(); ++i)
@@ -206,22 +213,25 @@ namespace algo
         }
     }
 
-    ChainLink ComputeInitialChainLink(const Camera &camera,
+    ChainLink ComputeInitialChainLink(const Intrinsics &intrinsics,
                                       const FrameData &query_frame_data,
                                       const FrameData &train_frame_data,
                                       const FramePairMatches &matches)
     {
         auto [pts1, pts2] = GetMatched2DPts(query_frame_data, train_frame_data, matches.keypoint_matches);
 
+        cv::Mat k_mat;
+        cv::eigen2cv(intrinsics.K, k_mat);
+
         cv::Mat inlier_mask;
-        cv::Mat E = cv::findEssentialMat(pts1, pts2, camera.k, cv::RANSAC, 0.999, 1.0, inlier_mask);
+        cv::Mat E = cv::findEssentialMat(pts1, pts2, k_mat, cv::RANSAC, 0.999, 1.0, inlier_mask);
 
         CameraPose camera_pose;
-        cv::recoverPose(E, pts1, pts2, camera.k, camera_pose.rot, camera_pose.t, inlier_mask);
+        cv::recoverPose(E, pts1, pts2, k_mat, camera_pose.rot, camera_pose.t, inlier_mask);
 
         CameraPose initial_pose{cv::Mat::eye(3, 3, CV_64F), cv::Mat::zeros(3, 1, CV_64F)};
 
-        auto [all_points_3d, valid_mask] = TriangulatePts(initial_pose, camera_pose, camera, pts1, pts2);
+        auto [all_points_3d, valid_mask] = TriangulatePts(initial_pose, camera_pose, intrinsics, pts1, pts2);
 
         std::vector<Track> tracks;
         for (size_t i = 0; i < all_points_3d.size(); ++i)
@@ -244,16 +254,13 @@ namespace algo
     }
 
     ReprojErrorResult ComputeChainLinkError(const ChainLink &link,
-                                            const Camera &camera,
+                                            const Intrinsics &intrinsics,
                                             const FrameData &train_frame)
     {
         if (link.new_tracks.empty())
         {
             return {0.0, 0.0};
         }
-
-        Eigen::Matrix3d K;
-        cv::cv2eigen(camera.k, K);
 
         Eigen::Matrix3d R;
         Eigen::Vector3d t;
@@ -263,7 +270,7 @@ namespace algo
         Eigen::Matrix<double, 3, 4> extrinsics;
         extrinsics.block<3, 3>(0, 0) = R;
         extrinsics.col(3) = t;
-        Eigen::Matrix<double, 3, 4> P = K * extrinsics;
+        Eigen::Matrix<double, 3, 4> P = intrinsics.K * extrinsics;
 
         std::vector<Eigen::Vector2d> valid_2d;
         std::vector<Eigen::Vector3d> valid_3d;
@@ -307,7 +314,7 @@ namespace algo
         return {-1.0, -1.0};
     }
 
-    std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Camera &camera,
+    std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Intrinsics &intrinsics,
                                                                     const ChainLink &initial_link,
                                                                     const FrameDataMap &frame_map,
                                                                     const std::span<const FramePairMatches *const> &valid_matches)
@@ -328,7 +335,7 @@ namespace algo
 
             MatchRecognition matches_recongnition = RecognizeKnownFeatures(*match, recon_map);
             const auto &[tracked_3d_pts, train_2d_pts] = RetriveTrackedPnP(matches_recongnition.tracked, query_frame.id, train_frame, recon_map);
-            auto pose_result_opt = EstimateCameraPose(tracked_3d_pts, train_2d_pts, camera);
+            auto pose_result_opt = EstimateCameraPose(tracked_3d_pts, train_2d_pts, intrinsics);
 
             if (!pose_result_opt)
             {
@@ -347,7 +354,7 @@ namespace algo
             View query_view{query_frame, recon_map.GetPose(query_frame.id)};
             View train_view{train_frame, train_pose};
 
-            std::vector<Track> new_tracks = TriangulateNewTracks(camera, query_view, train_view, matches_recongnition.untracked);
+            std::vector<Track> new_tracks = TriangulateNewTracks(intrinsics, query_view, train_view, matches_recongnition.untracked);
 
             ChainLink link{.query_frame = match->query_frame,
                            .train_frame = match->train_frame,
@@ -355,7 +362,7 @@ namespace algo
                            .known_matches = std::move(known_matches),
                            .new_tracks = std::move(new_tracks)};
 
-            ReprojErrorResult error = ComputeChainLinkError(link, camera, *frame_map.at(link.train_frame));
+            ReprojErrorResult error = ComputeChainLinkError(link, intrinsics, *frame_map.at(link.train_frame));
             std::cout << std::format("Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
 
             recon_map.AddChainLink(link);
@@ -365,7 +372,7 @@ namespace algo
     }
 
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
-        const Camera &camera,
+        const Intrinsics &intrinsics,
         const VideoFrameData &frames,
         const VideoDescriptorsMatches &descriptor_matches)
     {
@@ -397,15 +404,15 @@ namespace algo
             return std::unexpected(res.error());
         }
 
-        ChainLink initial_link = ComputeInitialChainLink(camera, *frame_data_map[first_match->query_frame], *frame_data_map[first_match->train_frame], *first_match);
+        ChainLink initial_link = ComputeInitialChainLink(intrinsics, *frame_data_map[first_match->query_frame], *frame_data_map[first_match->train_frame], *first_match);
 
-        ReprojErrorResult error = ComputeChainLinkError(initial_link, camera, *frame_data_map[initial_link.train_frame]);
+        ReprojErrorResult error = ComputeChainLinkError(initial_link, intrinsics, *frame_data_map[initial_link.train_frame]);
         std::cout << std::format("Initial Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
 
         std::cout << "Initial chainlink: " << std::endl;
         std::cout << initial_link.train_pose.t << std::endl;
         std::cout << initial_link.train_pose.rot << std::endl;
 
-        return ReconstructScene(camera, initial_link, frame_data_map, std::span(valid_matches).subspan(idx));
+        return ReconstructScene(intrinsics, initial_link, frame_data_map, std::span(valid_matches).subspan(idx));
     }
 }

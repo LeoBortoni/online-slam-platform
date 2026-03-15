@@ -10,7 +10,7 @@
 
 namespace algo::vizualizer
 {
-    void PlotReconstruction(const ReconstructionMap &recon_map, const Camera &camera)
+    void PlotReconstruction(const ReconstructionMap &recon_map, const Intrinsics &intrinsics)
     {
         rerun::RecordingStream rec("SfM_Reconstruction");
 
@@ -28,7 +28,9 @@ namespace algo::vizualizer
 
         for (const auto &[tid, track] : recon_map.GetAllTracks())
         {
-            point_cloud.push_back({track.pt_3d.x, track.pt_3d.y, track.pt_3d.z});
+            point_cloud.push_back({static_cast<float>(track.pt_3d.x),
+                                   static_cast<float>(track.pt_3d.y),
+                                   static_cast<float>(track.pt_3d.z)});
         }
 
         std::vector<rerun::Radius> pt_radii = {rerun::Radius::ui_points(2.0f)};
@@ -97,18 +99,18 @@ namespace algo::vizualizer
                 static_cast<float>(R_t.at<double>(0, 2)), static_cast<float>(R_t.at<double>(1, 2)), static_cast<float>(R_t.at<double>(2, 2))};
 
             std::array<float, 9> k_col_major = {
-                static_cast<float>(camera.k.at<double>(0, 0)), static_cast<float>(camera.k.at<double>(1, 0)), static_cast<float>(camera.k.at<double>(2, 0)),
-                static_cast<float>(camera.k.at<double>(0, 1)), static_cast<float>(camera.k.at<double>(1, 1)), static_cast<float>(camera.k.at<double>(2, 1)),
-                static_cast<float>(camera.k.at<double>(0, 2)), static_cast<float>(camera.k.at<double>(1, 2)), static_cast<float>(camera.k.at<double>(2, 2))};
+                static_cast<float>(intrinsics.K(0, 0)), static_cast<float>(intrinsics.K(1, 0)), static_cast<float>(intrinsics.K(2, 0)),
+                static_cast<float>(intrinsics.K(0, 1)), static_cast<float>(intrinsics.K(1, 1)), static_cast<float>(intrinsics.K(2, 1)),
+                static_cast<float>(intrinsics.K(0, 2)), static_cast<float>(intrinsics.K(1, 2)), static_cast<float>(intrinsics.K(2, 2))};
 
-            std::string cam_path = "reconstruction/camera";
+            std::string cam_path = "reconstruction/intrinsics";
 
             rec.log(cam_path, rerun::Transform3D()
                                   .with_translation(c_vec)
                                   .with_mat3x3(r_col_major));
 
             rec.log(cam_path, rerun::Pinhole(k_col_major)
-                                  .with_resolution({static_cast<float>(camera.size.width), static_cast<float>(camera.size.height)})
+                                  .with_resolution({static_cast<float>(intrinsics.width), static_cast<float>(intrinsics.height)})
                                   .with_image_plane_distance(0.5f));
         }
     }

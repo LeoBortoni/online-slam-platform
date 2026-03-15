@@ -6,7 +6,7 @@
 
 #include "algo/video_processor.h"
 #include "algo/keypoints_matcher.h"
-#include "algo/camera_matrix.h"
+#include "algo/i_intrinsics_estimator.h"
 #include "algo/tracker.h"
 #include "algo/cloud_vizualizer.h"
 
@@ -30,10 +30,11 @@ int main(int argc, char *argv[])
     algo::VideoDescriptorsMatches video_descriptor_matches = algo::MatchVideoKeypoints(video_frame_data);
     // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 1000);
 
-    algo::Camera camera_matrix = algo::GetDefaultCamera(video_file).value();
+    algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
+    // algo::Camera camera_matrix = algo::GivenIntrinsics(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
 
-    auto res = algo::BuildReconstruction(camera_matrix, video_frame_data, video_descriptor_matches);
-    algo::vizualizer::PlotReconstruction(res.value(), camera_matrix);
+    auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_descriptor_matches);
+    algo::vizualizer::PlotReconstruction(res.value(), intrinsics);
 
     return 0;
 }

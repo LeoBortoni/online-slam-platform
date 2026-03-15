@@ -4,13 +4,15 @@
 #include <optional>
 #include <map>
 #include <opencv2/opencv.hpp>
+#include <Eigen/Core>
 
 namespace algo
 {
-    struct Camera
+    struct Intrinsics
     {
-        cv::Mat k;
-        cv::Size size;
+        Eigen::Matrix3d K;
+        size_t width;
+        size_t height;
     };
 
     struct CameraPose
