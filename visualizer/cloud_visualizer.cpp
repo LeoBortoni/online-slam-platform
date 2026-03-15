@@ -5,6 +5,7 @@
 #include <string>
 #include <array>
 
+#include <Eigen/Dense>
 #include <opencv2/opencv.hpp>
 #include <rerun.hpp>
 
@@ -49,17 +50,12 @@ namespace visualizer
 
         for (const auto &[fid, pose] : recon_map.GetAllPoses())
         {
-            cv::Mat R, t;
-            pose.rot.convertTo(R, CV_64F);
-            pose.t.convertTo(t, CV_64F);
+            // C = -R^T * T
+            Eigen::Vector3d C = -pose.R.transpose() * pose.T;
 
-            cv::Mat R_t;
-            cv::transpose(R, R_t);
-            cv::Mat C = -R_t * t;
-
-            camera_centers.push_back({static_cast<float>(C.at<double>(0)),
-                                      static_cast<float>(C.at<double>(1)),
-                                      static_cast<float>(C.at<double>(2))});
+            camera_centers.push_back({static_cast<float>(C.x()),
+                                      static_cast<float>(C.y()),
+                                      static_cast<float>(C.z())});
         }
 
         std::vector<rerun::Radius> path_radii = {rerun::Radius::ui_points(3.0f)};
@@ -83,23 +79,19 @@ namespace visualizer
         {
             rec.set_time_sequence("frame", fid);
 
-            cv::Mat R, t;
-            pose.rot.convertTo(R, CV_64F);
-            pose.t.convertTo(t, CV_64F);
-
-            cv::Mat R_t;
-            cv::transpose(R, R_t);
-            cv::Mat C = -R_t * t;
+            // C = -R^T * T
+            Eigen::Vector3d C = -pose.R.transpose() * pose.T;
+            Eigen::Matrix3d R_t = pose.R.transpose();
 
             std::array<float, 3> c_vec = {
-                static_cast<float>(C.at<double>(0)),
-                static_cast<float>(C.at<double>(1)),
-                static_cast<float>(C.at<double>(2))};
+                static_cast<float>(C.x()),
+                static_cast<float>(C.y()),
+                static_cast<float>(C.z())};
 
             std::array<float, 9> r_col_major = {
-                static_cast<float>(R_t.at<double>(0, 0)), static_cast<float>(R_t.at<double>(1, 0)), static_cast<float>(R_t.at<double>(2, 0)),
-                static_cast<float>(R_t.at<double>(0, 1)), static_cast<float>(R_t.at<double>(1, 1)), static_cast<float>(R_t.at<double>(2, 1)),
-                static_cast<float>(R_t.at<double>(0, 2)), static_cast<float>(R_t.at<double>(1, 2)), static_cast<float>(R_t.at<double>(2, 2))};
+                static_cast<float>(R_t(0, 0)), static_cast<float>(R_t(1, 0)), static_cast<float>(R_t(2, 0)),
+                static_cast<float>(R_t(0, 1)), static_cast<float>(R_t(1, 1)), static_cast<float>(R_t(2, 1)),
+                static_cast<float>(R_t(0, 2)), static_cast<float>(R_t(1, 2)), static_cast<float>(R_t(2, 2))};
 
             std::array<float, 9> k_col_major = {
                 static_cast<float>(intrinsics.K(0, 0)), static_cast<float>(intrinsics.K(1, 0)), static_cast<float>(intrinsics.K(2, 0)),

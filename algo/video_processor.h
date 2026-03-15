@@ -24,16 +24,21 @@ namespace algo
     class VideoProcessor
     {
     public:
+        enum class Error
+        {
+            kNotOpenFile
+        };
+
         VideoProcessor(const size_t skip_frames, const size_t n_features) : skip_frames_(skip_frames), n_features_(n_features) {}
 
-        std::expected<VideoFrameData, int> ProcessVideo(std::string video_file, bool debug = false)
+        std::expected<VideoFrameData, Error> ProcessVideo(std::string video_file, bool debug = false)
         {
             cv::VideoCapture cap(video_file);
 
             if (!cap.isOpened())
             {
                 std::cerr << "Error: Could not open video." << std::endl;
-                return std::unexpected(-1);
+                return std::unexpected(Error::kNotOpenFile);
             }
 
             auto detector = cv::ORB::create(n_features_);
@@ -59,9 +64,7 @@ namespace algo
                 }
 
                 FrameData frame_data{.keypoints{n_features_}, .id = frame_idx};
-
                 cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
-
                 detector->detectAndCompute(frame_gray, cv::noArray(),
                                            frame_data.keypoints,
                                            frame_data.descriptors);

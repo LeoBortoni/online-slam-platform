@@ -69,16 +69,17 @@ namespace algo
             const std::vector<cv::Point2f> &pts1,
             const std::vector<cv::Point2f> &pts2)
         {
-            // 1. Force everything to CV_64F to prevent matrix math crashes
+            // 1. Force intrinsics to CV_64F (Eigen matrices are already double precision CV_64F when converted)
             cv::Mat k_mat;
             cv::eigen2cv(intrinsics.K, k_mat);
-
-            cv::Mat k_64f, r1_64f, t1_64f, r2_64f, t2_64f;
+            cv::Mat k_64f;
             k_mat.convertTo(k_64f, CV_64F);
-            pose1.rot.convertTo(r1_64f, CV_64F);
-            pose1.t.convertTo(t1_64f, CV_64F);
-            pose2.rot.convertTo(r2_64f, CV_64F);
-            pose2.t.convertTo(t2_64f, CV_64F);
+
+            cv::Mat r1_64f, t1_64f, r2_64f, t2_64f;
+            cv::eigen2cv(pose1.R, r1_64f);
+            cv::eigen2cv(pose1.T, t1_64f);
+            cv::eigen2cv(pose2.R, r2_64f);
+            cv::eigen2cv(pose2.T, t2_64f);
 
             cv::Mat P1, P2;
             cv::hconcat(r1_64f, t1_64f, P1);
@@ -183,9 +184,15 @@ namespace algo
             cv::solvePnPRansac(pts_3d, pts_2d, k_mat, cv::noArray(),
                                rvec, tvec, false, 100, 8.0f, 0.99, inliers);
 
-            cv::Mat R;
-            cv::Rodrigues(rvec, R);
-            return std::make_pair(std::move(CameraPose{R, tvec}), std::move(inliers));
+            cv::Mat R_cv;
+            cv::Rodrigues(rvec, R_cv);
+
+            Eigen::Matrix3d R_eigen;
+            Eigen::Vector3d T_eigen;
+            cv::cv2eigen(R_cv, R_eigen);
+            cv::cv2eigen(tvec, T_eigen);
+
+            return std::make_pair(std::move(CameraPose{R_eigen, T_eigen}), std::move(inliers));
         }
 
         std::vector<Track> TriangulateNewTracks(const Intrinsics &intrinsics, const View &query, const View &train, const std::vector<cv::DMatch> &untracked)
@@ -226,10 +233,14 @@ namespace algo
         cv::Mat inlier_mask;
         cv::Mat E = cv::findEssentialMat(pts1, pts2, k_mat, cv::RANSAC, 0.999, 1.0, inlier_mask);
 
-        CameraPose camera_pose;
-        cv::recoverPose(E, pts1, pts2, k_mat, camera_pose.rot, camera_pose.t, inlier_mask);
+        cv::Mat R_cv, t_cv;
+        cv::recoverPose(E, pts1, pts2, k_mat, R_cv, t_cv, inlier_mask);
 
-        CameraPose initial_pose{cv::Mat::eye(3, 3, CV_64F), cv::Mat::zeros(3, 1, CV_64F)};
+        CameraPose camera_pose;
+        cv::cv2eigen(R_cv, camera_pose.R);
+        cv::cv2eigen(t_cv, camera_pose.T);
+
+        CameraPose initial_pose{Eigen::Matrix3d::Identity(), Eigen::Vector3d::Zero()};
 
         auto [all_points_3d, valid_mask] = TriangulatePts(initial_pose, camera_pose, intrinsics, pts1, pts2);
 
@@ -262,14 +273,9 @@ namespace algo
             return {0.0, 0.0};
         }
 
-        Eigen::Matrix3d R;
-        Eigen::Vector3d t;
-        cv::cv2eigen(link.train_pose.rot, R);
-        cv::cv2eigen(link.train_pose.t, t);
-
         Eigen::Matrix<double, 3, 4> extrinsics;
-        extrinsics.block<3, 3>(0, 0) = R;
-        extrinsics.col(3) = t;
+        extrinsics.block<3, 3>(0, 0) = link.train_pose.R;
+        extrinsics.col(3) = link.train_pose.T;
         Eigen::Matrix<double, 3, 4> P = intrinsics.K * extrinsics;
 
         std::vector<Eigen::Vector2d> valid_2d;
@@ -319,7 +325,7 @@ namespace algo
                                                                     const FrameDataMap &frame_map,
                                                                     const std::span<const FramePairMatches *const> &valid_matches)
     {
-        ReconstructionMap recon_map(initial_link.query_frame, {cv::Mat::eye(3, 3, CV_64F), cv::Mat::zeros(3, 1, CV_64F)});
+        ReconstructionMap recon_map(initial_link.query_frame, {Eigen::Matrix3d::Identity(), Eigen::Vector3d::Zero()});
         recon_map.AddChainLink(initial_link);
 
         for (size_t i = 1; i < valid_matches.size(); ++i)
@@ -410,8 +416,8 @@ namespace algo
         std::cout << std::format("Initial Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
 
         std::cout << "Initial chainlink: " << std::endl;
-        std::cout << initial_link.train_pose.t << std::endl;
-        std::cout << initial_link.train_pose.rot << std::endl;
+        std::cout << initial_link.train_pose.T << std::endl;
+        std::cout << initial_link.train_pose.R << std::endl;
 
         return ReconstructScene(intrinsics, initial_link, frame_data_map, std::span(valid_matches).subspan(idx));
     }

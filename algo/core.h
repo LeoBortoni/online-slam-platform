@@ -17,8 +17,8 @@ namespace algo
 
     struct CameraPose
     {
-        cv::Mat rot;
-        cv::Mat t;
+        Eigen::Matrix3d R;
+        Eigen::Vector3d T;
     };
 
     using FrameID = size_t;
