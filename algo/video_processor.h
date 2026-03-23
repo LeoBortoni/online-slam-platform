@@ -3,7 +3,7 @@
 #include <expected>
 
 #include "core.h"
-#include "i_features_detector.h"
+#include "contracts/i_frame_processor.h"
 
 namespace algo
 {
@@ -15,11 +15,11 @@ namespace algo
             kNotOpenFile
         };
 
-        VideoProcessor(IFeaturesDetector &detector, const size_t skip_frames) : skip_frames_(skip_frames), detector_(detector) {}
-        std::expected<VideoFrameData, Error> ProcessVideo(std::string video_file, bool debug = false);
+        VideoProcessor(IFrameProcessor &frame_processor, const size_t skip_frames) : skip_frames_(skip_frames), frame_processor_(frame_processor) {}
+        std::expected<VideoFrameData, Error> ProcessVideo(std::string video_file);
 
     private:
         const size_t skip_frames_;
-        IFeaturesDetector &detector_;
+        IFrameProcessor &frame_processor_;
     };
 }

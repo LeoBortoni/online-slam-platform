@@ -1,25 +1,15 @@
 #pragma once
 
+#include "contracts/i_features_detector.h"
+
 #include <vector>
 #include <opencv2/opencv.hpp>
 #include <optional>
 
+#include "core.h"
+
 namespace algo
 {
-    class IFeaturesDetector
-    {
-    public:
-        virtual ~IFeaturesDetector() = default;
-
-        struct Result
-        {
-            std::vector<cv::KeyPoint> keypoints;
-            cv::Mat descriptors;
-        };
-
-        virtual std::optional<Result> Detect(const cv::Mat &frame) = 0;
-    };
-
     class OrbFeauturesDetector : public IFeaturesDetector
     {
     public:

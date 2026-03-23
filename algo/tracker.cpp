@@ -55,8 +55,8 @@ namespace algo
 
             for (const auto &match : matches)
             {
-                points1.push_back(query_frame.keypoints[match.queryIdx].pt);
-                points2.push_back(train_frame.keypoints[match.trainIdx].pt);
+                points1.emplace_back(query_frame.feature_pts[match.queryIdx].x, query_frame.feature_pts[match.queryIdx].y);
+                points2.emplace_back(train_frame.feature_pts[match.trainIdx].x, train_frame.feature_pts[match.trainIdx].y);
             }
 
             return {points1, points2};
@@ -161,7 +161,7 @@ namespace algo
             {
                 TrackID tid = recon_map.GetTrackID(frame_query_id, kp_match.queryIdx).value();
                 obj_pts.push_back(recon_map.GetTrack(tid).pt_3d);
-                img_pts.push_back(train_frame.keypoints[kp_match.trainIdx].pt);
+                img_pts.emplace_back(train_frame.feature_pts[kp_match.trainIdx].x, train_frame.feature_pts[kp_match.trainIdx].y);
             }
             return {std::move(obj_pts), std::move(img_pts)};
         }
@@ -289,9 +289,9 @@ namespace algo
             if (obs_it != track.observations.end())
             {
                 KeyPointID kp_id = obs_it->second;
-                const cv::Point2f &pt_2d = train_frame.keypoints[kp_id].pt;
+                const auto &fp = train_frame.feature_pts[kp_id];
 
-                valid_2d.emplace_back(pt_2d.x, pt_2d.y);
+                valid_2d.emplace_back(fp.x, fp.y);
                 valid_3d.emplace_back(track.pt_3d.x, track.pt_3d.y, track.pt_3d.z);
             }
         }
@@ -383,7 +383,7 @@ namespace algo
         const VideoDescriptorsMatches &descriptor_matches)
     {
         std::map<FrameID, const FrameData *const> frame_data_map;
-        for (const auto &fd : frames)
+        for (const auto &fd : frames.video_frame_data)
         {
             frame_data_map.insert({fd.id, &fd});
         }

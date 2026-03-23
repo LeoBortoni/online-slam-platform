@@ -1,9 +1,14 @@
-#include "i_features_detector.h"
+#include "features_detector.h"
 
 #include <vector>
-#include <opencv2/opencv.hpp>
 #include <optional>
 #include <assert.h>
+#include <ranges>
+
+#include <opencv2/opencv.hpp>
+#include <opencv2/core/eigen.hpp>
+
+#include "converters.h"
 
 namespace algo
 {
@@ -11,15 +16,22 @@ namespace algo
     {
         assert(frame.type() == CV_8UC1);
 
-        IFeaturesDetector::Result res{.keypoints{n_features_}};
-        detector_->detectAndCompute(frame, cv::noArray(),
-                                    res.keypoints,
-                                    res.descriptors);
+        std::vector<cv::KeyPoint> cv_keypoints;
+        cv_keypoints.reserve(n_features_);
+        cv::Mat cv_descriptors;
 
-        if (res.descriptors.empty())
+        detector_->detectAndCompute(frame, cv::noArray(), cv_keypoints, cv_descriptors);
+
+        if (cv_keypoints.empty() || cv_descriptors.empty())
         {
             return std::nullopt;
         }
+
+        IFeaturesDetector::Result res;
+        res.feature_pts.reserve(cv_keypoints.size());
+
+        std::ranges::transform(cv_keypoints, std::back_inserter(res.feature_pts), FromCv);
+        cv::cv2eigen(cv_descriptors, res.descriptors.descriptors);
 
         return res;
     }

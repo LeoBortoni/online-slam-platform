@@ -1,4 +1,4 @@
-#include "i_intrinsics_estimator.h"
+#include "intrinsics_estimator.h"
 
 #include <algorithm>
 #include <expected>
@@ -29,7 +29,7 @@ namespace algo
         return Intrinsics{.K = K, .width = width, .height = height};
     }
 
-    std::expected<Intrinsics, IIntrinsicsEstimator::Error> GivenIntrinsics::GetIntrinsics()
+    std::expected<Intrinsics, IIntrinsicsEstimator::Error> IntrinsicsEstimator::GetIntrinsics()
     {
         cv::VideoCapture cap(video_filepath_);
 

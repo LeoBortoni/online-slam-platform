@@ -7,9 +7,6 @@
 
 namespace algo
 {
-    // The knn matches.
-    using KnnMatches = std::vector<cv::DMatch>;
-
     // TODO: loop closure
     // TODO: Because ORB is the detector, the matcher must be NORM_HAMMING (?)
     VideoDescriptorsMatches MatchVideoKeypoints(const VideoFrameData &video_frame_data, const float matching_thres_ratio = 0.75f);

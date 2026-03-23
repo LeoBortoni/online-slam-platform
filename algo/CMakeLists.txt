@@ -7,19 +7,25 @@ find_package(rerun_sdk CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED)
 
 add_library(algo 
+    contracts/i_features_detector.h
+    contracts/i_frame_processor.h
+    contracts/i_intrinsics_estimator.h
     video_processor.h
     video_processor.cpp
     core.h
     keypoints_matcher.h
     keypoints_matcher.cpp
-    i_intrinsics_estimator.h
+    intrinsics_estimator.h
     intrinsics_estimator.cpp
-    i_features_detector.h
+    features_detector.h
     features_detector.cpp
     tracker.cpp
     tracker.h
     metrics/reproj_error.h
     metrics/reproj_error.cpp
+    converters.h
+    frame_processor.h
+    frame_processor.cpp
     )
 
 target_include_directories(algo PUBLIC "./")

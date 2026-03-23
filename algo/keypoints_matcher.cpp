@@ -1,3 +1,4 @@
+#include <Eigen/Dense>
 #include <vector>
 #include <ranges>
 #include <iostream>
@@ -5,6 +6,7 @@
 #include <numeric>
 
 #include <opencv2/opencv.hpp>
+#include <opencv2/core/eigen.hpp>
 #include <fmt/format.h>
 
 #include "core.h"
@@ -16,7 +18,7 @@ namespace algo
         void LogStatistics(const VideoFrameData &video_frame_data, const VideoDescriptorsMatches &video_matches)
         {
             const auto &matches = video_matches.matches;
-            std::cout << fmt::format("[MatchVideoKeypoints]: Total of descriptors: {}", video_frame_data.size()) << std::endl;
+            std::cout << fmt::format("[MatchVideoKeypoints]: Total of descriptors: {}", video_frame_data.video_frame_data.size()) << std::endl;
             size_t not_null = std::count_if(matches.begin(), matches.end(), [](const auto &m)
                                             { return m.has_value(); });
             std::cout
@@ -35,38 +37,42 @@ namespace algo
                 / (sizes_view.size() - 1.0));
             // clang-format on
 
-            size_t n_features_per_descriptor = video_frame_data.front().descriptors.size().height;
+            size_t n_features_per_descriptor = video_frame_data.video_frame_data.front().descriptors.descriptors.rows();
             std::cout
                 << fmt::format("[MatchVideoKeypoints]: Mean Features matched: {:.2f}+-{:.2f} (from {} features per descriptor)", mean, std, n_features_per_descriptor) << std::endl;
         }
     }
 
-    // TODO: loop closure
-    // TODO: Because ORB is the detector, the matcher must be NORM_HAMMING (?)
     VideoDescriptorsMatches MatchVideoKeypoints(const VideoFrameData &video_frame_data, const float matching_thres_ratio)
     {
         auto matcher = cv::BFMatcher::create(cv::NORM_HAMMING, false);
 
         VideoDescriptorsMatches video_matches;
-        video_matches.matches.reserve(video_frame_data.size());
+        video_matches.matches.reserve(video_frame_data.video_frame_data.size());
 
-        for (int i = 0; i < video_frame_data.size() - 1; i++)
+        for (int i = 0; i < video_frame_data.video_frame_data.size() - 1; i++)
         {
-            auto frame_i = video_frame_data[i];
-            auto frame_i_plus_1 = video_frame_data[i + 1];
+            auto frame_i = video_frame_data.video_frame_data[i];
+            auto frame_i_plus_1 = video_frame_data.video_frame_data[i + 1];
 
-            if (frame_i.descriptors.empty() || frame_i_plus_1.descriptors.empty())
+            // FIX: Check the inner Eigen matrix size
+            if (frame_i.descriptors.descriptors.size() == 0 || frame_i_plus_1.descriptors.descriptors.size() == 0)
             {
                 video_matches.matches.emplace_back(std::nullopt);
                 continue;
             }
 
+            // FIX: Convert Eigen descriptors back to cv::Mat temporarily for the BFMatcher
+            cv::Mat desc_i, desc_i_plus_1;
+            cv::eigen2cv(frame_i.descriptors.descriptors, desc_i);
+            cv::eigen2cv(frame_i_plus_1.descriptors.descriptors, desc_i_plus_1);
+
             // The knn matches.
             using KnnMatches = std::vector<cv::DMatch>;
             // for each descriptor, the knn matches.
             std::vector<KnnMatches> matches; // KNN = 2
-            matches.reserve(frame_i.descriptors.size().height);
-            matcher->knnMatch(frame_i.descriptors, frame_i_plus_1.descriptors, matches, 2);
+            matches.reserve(desc_i.rows);
+            matcher->knnMatch(desc_i, desc_i_plus_1, matches, 2);
 
             // clang-format off
             auto frame_good_matches = matches 
@@ -105,20 +111,32 @@ namespace algo
         const std::string win_name = "Match Visualization";
         cv::namedWindow(win_name, cv::WINDOW_AUTOSIZE);
 
-        size_t loop_count = std::min(matches.size(), frames.size() - 1);
+        // FIX: Access the inner vector
+        size_t loop_count = std::min(matches.size(), frames.video_frame_data.size() - 1);
 
         for (size_t i = 0; i < loop_count; ++i)
         {
-            const auto &data_curr = frames[i];
-            const auto &data_next = frames[i + 1];
+            const auto &data_curr = frames.video_frame_data[i];
+            const auto &data_next = frames.video_frame_data[i + 1];
             const auto &match_opt = matches[i];
 
             cv::Mat canvas;
 
             if (match_opt.has_value())
             {
-                cv::drawMatches(data_curr.frame, data_curr.keypoints,
-                                data_next.frame, data_next.keypoints,
+                // FIX: Convert your custom FeaturePoints back to cv::KeyPoints for the visualizer
+                std::vector<cv::KeyPoint> kp_curr, kp_next;
+                kp_curr.reserve(data_curr.feature_pts.size());
+                kp_next.reserve(data_next.feature_pts.size());
+
+                for (const auto &fp : data_curr.feature_pts)
+                    kp_curr.emplace_back(fp.x, fp.y, fp.size, fp.angle, fp.response, fp.octave, fp.class_id);
+
+                for (const auto &fp : data_next.feature_pts)
+                    kp_next.emplace_back(fp.x, fp.y, fp.size, fp.angle, fp.response, fp.octave, fp.class_id);
+
+                cv::drawMatches(data_curr.frame, kp_curr,
+                                data_next.frame, kp_next,
                                 match_opt->keypoint_matches, canvas,
                                 cv::Scalar(0, 255, 0),
                                 cv::Scalar::all(-1),

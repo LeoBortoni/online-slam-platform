@@ -8,6 +8,23 @@
 
 namespace algo
 {
+    struct FeaturePoint
+    {
+        float x;
+        float y;
+        float size = 0.0f;
+        float angle = -1.0f;
+        float response = 0.0f;
+        int octave = 0;
+        int class_id = -1;
+    };
+
+    struct Descriptors
+    {
+        using DescriptorMatrix = Eigen::Matrix<uint8_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
+        DescriptorMatrix descriptors;
+    };
+
     struct Intrinsics
     {
         Eigen::Matrix3d K;
@@ -27,13 +44,16 @@ namespace algo
 
     struct FrameData
     {
-        std::vector<cv::KeyPoint> keypoints;
-        cv::Mat descriptors;
+        std::vector<FeaturePoint> feature_pts;
+        Descriptors descriptors;
         cv::Mat frame;
         FrameID id;
     };
 
-    using VideoFrameData = std::vector<FrameData>;
+    struct VideoFrameData
+    {
+        std::vector<FrameData> video_frame_data;
+    };
 
     struct FramePairMatches
     {
