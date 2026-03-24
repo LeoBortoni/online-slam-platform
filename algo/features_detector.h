@@ -19,7 +19,7 @@ namespace algo
             detector_ = cv::ORB::create(n_features_);
         }
 
-        std::optional<Result> Detect(const cv::Mat &frame) override;
+        std::optional<ImageFeatures> Detect(const cv::Mat &frame) override;
 
     private:
         size_t n_features_;

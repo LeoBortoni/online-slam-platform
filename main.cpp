@@ -30,16 +30,16 @@ int main(int argc, char *argv[])
     algo::FrameProcessor frame_processor(features_detector);
     algo::VideoProcessor video_processor(frame_processor, 5);
 
-    algo::VideoFrameData video_frame_data = video_processor.ProcessVideo(video_file).value();
+    std::vector<algo::FrameData> video_frame_data = video_processor.ProcessVideo(video_file).value();
 
-    algo::VideoDescriptorsMatches video_descriptor_matches = algo::MatchVideoKeypoints(video_frame_data);
-    // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 1000);
+    // algo::VideoDescriptorsMatches video_descriptor_matches = algo::MatchVideoKeypoints(video_frame_data);
+    // // algo::VisualizeVideoMatches(video_frame_data, video_descriptor_matches, 1000);
 
-    algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
-    // algo::Camera camera_matrix = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
+    // algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
+    // // algo::Camera camera_matrix = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
 
-    auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_descriptor_matches);
-    visualizer::PlotReconstruction(res.value(), intrinsics);
+    // auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_descriptor_matches);
+    // visualizer::PlotReconstruction(res.value(), intrinsics);
 
     return 0;
 }

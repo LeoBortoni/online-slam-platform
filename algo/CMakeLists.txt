@@ -13,8 +13,6 @@ add_library(algo
     video_processor.h
     video_processor.cpp
     core.h
-    keypoints_matcher.h
-    keypoints_matcher.cpp
     intrinsics_estimator.h
     intrinsics_estimator.cpp
     features_detector.h
@@ -26,6 +24,8 @@ add_library(algo
     converters.h
     frame_processor.h
     frame_processor.cpp
+    video_features_matcher.h
+    video_features_matcher.cpp
     )
 
 target_include_directories(algo PUBLIC "./")

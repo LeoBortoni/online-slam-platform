@@ -37,7 +37,7 @@ namespace algo
                 / (sizes_view.size() - 1.0));
             // clang-format on
 
-            size_t n_features_per_descriptor = video_frame_data.video_frame_data.front().descriptors.descriptors.rows();
+            size_t n_features_per_descriptor = video_frame_data.video_frame_data.front().descriptors.d_matrix.rows();
             std::cout
                 << fmt::format("[MatchVideoKeypoints]: Mean Features matched: {:.2f}+-{:.2f} (from {} features per descriptor)", mean, std, n_features_per_descriptor) << std::endl;
         }
@@ -56,7 +56,7 @@ namespace algo
             auto frame_i_plus_1 = video_frame_data.video_frame_data[i + 1];
 
             // FIX: Check the inner Eigen matrix size
-            if (frame_i.descriptors.descriptors.size() == 0 || frame_i_plus_1.descriptors.descriptors.size() == 0)
+            if (frame_i.descriptors.d_matrix.size() == 0 || frame_i_plus_1.descriptors.d_matrix.size() == 0)
             {
                 video_matches.matches.emplace_back(std::nullopt);
                 continue;
@@ -64,8 +64,8 @@ namespace algo
 
             // FIX: Convert Eigen descriptors back to cv::Mat temporarily for the BFMatcher
             cv::Mat desc_i, desc_i_plus_1;
-            cv::eigen2cv(frame_i.descriptors.descriptors, desc_i);
-            cv::eigen2cv(frame_i_plus_1.descriptors.descriptors, desc_i_plus_1);
+            cv::eigen2cv(frame_i.descriptors.d_matrix, desc_i);
+            cv::eigen2cv(frame_i_plus_1.descriptors.d_matrix, desc_i_plus_1);
 
             // The knn matches.
             using KnnMatches = std::vector<cv::DMatch>;

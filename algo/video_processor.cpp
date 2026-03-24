@@ -8,7 +8,7 @@
 
 namespace algo
 {
-    std::expected<VideoFrameData, VideoProcessor::Error> VideoProcessor::ProcessVideo(std::string video_file)
+    std::expected<std::vector<FrameData>, VideoProcessor::Error> VideoProcessor::ProcessVideo(std::string video_file)
     {
         cv::VideoCapture cap(video_file);
 
@@ -19,7 +19,7 @@ namespace algo
         }
 
         cv::Mat frame;
-        VideoFrameData result;
+        std::vector<FrameData> result;
         int i = 0;
 
         while (true)
@@ -39,7 +39,7 @@ namespace algo
             auto res = frame_processor_.ProcessFrame(frame);
             if (res.has_value())
             {
-                result.video_frame_data.emplace_back(std::move(*res));
+                result.emplace_back(std::move(*res));
             }
         }
 

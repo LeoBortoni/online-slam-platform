@@ -9,10 +9,11 @@
 #include <opencv2/core/eigen.hpp>
 
 #include "converters.h"
+#include "core.h"
 
 namespace algo
 {
-    std::optional<IFeaturesDetector::Result> OrbFeauturesDetector::Detect(const cv::Mat &frame)
+    std::optional<ImageFeatures> OrbFeauturesDetector::Detect(const cv::Mat &frame)
     {
         assert(frame.type() == CV_8UC1);
 
@@ -27,12 +28,12 @@ namespace algo
             return std::nullopt;
         }
 
-        IFeaturesDetector::Result res;
-        res.feature_pts.reserve(cv_keypoints.size());
+        ImageFeatures img_features;
+        img_features.feature_pts.reserve(cv_keypoints.size());
 
-        std::ranges::transform(cv_keypoints, std::back_inserter(res.feature_pts), FromCv);
-        cv::cv2eigen(cv_descriptors, res.descriptors.descriptors);
+        std::ranges::transform(cv_keypoints, std::back_inserter(img_features.feature_pts), FromCv);
+        cv::cv2eigen(cv_descriptors, img_features.descriptors);
 
-        return res;
+        return img_features;
     }
 }

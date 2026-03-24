@@ -6,7 +6,7 @@
       "installDir": "${sourceDir}/out/install/${presetName}",
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "generator": "Ninja",
-      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "toolchainFile": "$env{VCPKG_USER}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "VCPKG_INSTALLED_DIR": "${sourceDir}/out/vcpkg_installed",
         "CMAKE_C_COMPILER": "cl.exe",

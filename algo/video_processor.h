@@ -16,7 +16,7 @@ namespace algo
         };
 
         VideoProcessor(IFrameProcessor &frame_processor, const size_t skip_frames) : skip_frames_(skip_frames), frame_processor_(frame_processor) {}
-        std::expected<VideoFrameData, Error> ProcessVideo(std::string video_file);
+        std::expected<std::vector<FrameData>, Error> ProcessVideo(std::string video_file);
 
     private:
         const size_t skip_frames_;

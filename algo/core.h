@@ -19,10 +19,13 @@ namespace algo
         int class_id = -1;
     };
 
-    struct Descriptors
+    // Each col is a feature description
+    using Descriptors = Eigen::Matrix<uint8_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
+
+    struct ImageFeatures
     {
-        using DescriptorMatrix = Eigen::Matrix<uint8_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
-        DescriptorMatrix descriptors;
+        Descriptors descriptors;
+        std::vector<FeaturePoint> feature_pts;
     };
 
     struct Intrinsics
@@ -44,26 +47,22 @@ namespace algo
 
     struct FrameData
     {
-        std::vector<FeaturePoint> feature_pts;
-        Descriptors descriptors;
+        ImageFeatures frame_features;
         cv::Mat frame;
         FrameID id;
     };
 
-    struct VideoFrameData
+    struct FeatureMatch
     {
-        std::vector<FrameData> video_frame_data;
+        size_t feature_query_idx;
+        size_t feature_train_idx;
+        float distance;
     };
 
-    struct FramePairMatches
+    struct FrameMatch
     {
         FrameID query_frame;
         FrameID train_frame;
-        std::vector<cv::DMatch> keypoint_matches;
-    };
-
-    struct VideoDescriptorsMatches
-    {
-        std::vector<std::optional<FramePairMatches>> matches;
+        std::vector<FeatureMatch> features_match;
     };
 }

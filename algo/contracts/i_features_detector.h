@@ -13,12 +13,6 @@ namespace algo
     public:
         virtual ~IFeaturesDetector() = default;
 
-        struct Result
-        {
-            std::vector<FeaturePoint> feature_pts;
-            Descriptors descriptors;
-        };
-
-        virtual std::optional<Result> Detect(const cv::Mat &frame) = 0;
+        virtual std::optional<ImageFeatures> Detect(const cv::Mat &frame) = 0;
     };
 }
