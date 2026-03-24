@@ -15,8 +15,10 @@ add_library(algo
     core.h
     intrinsics_estimator.h
     intrinsics_estimator.cpp
-    features_detector.h
-    features_detector.cpp
+    features/features_detector.h
+    features/features_detector.cpp
+    features/features_matcher.h
+    features/features_matcher.cpp
     tracker.cpp
     tracker.h
     metrics/reproj_error.h

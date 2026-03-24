@@ -6,6 +6,8 @@
 #include <opencv2/opencv.hpp>
 #include <expected>
 
+#include "core.h"
+
 namespace algo
 {
     enum class TrackerError
@@ -25,7 +27,7 @@ namespace algo
         FrameID query_frame;
         FrameID train_frame;
         CameraPose train_pose;
-        std::vector<cv::DMatch> known_matches;
+        std::vector<FeatureMatch> known_matches;
         std::vector<Track> new_tracks;
     };
 
@@ -41,14 +43,14 @@ namespace algo
         {
             poses_[link.train_frame] = link.train_pose;
 
-            for (const cv::DMatch &match : link.known_matches)
+            for (const FeatureMatch &match : link.known_matches)
             {
-                auto it = point_to_track_.find({link.query_frame, match.queryIdx});
+                auto it = point_to_track_.find({link.query_frame, static_cast<KeyPointID>(match.feature_query_idx)});
                 if (it != point_to_track_.end())
                 {
                     TrackID tid = it->second;
-                    tracks_.at(tid).observations[link.train_frame] = match.trainIdx;
-                    point_to_track_[{link.train_frame, match.trainIdx}] = tid;
+                    tracks_.at(tid).observations[link.train_frame] = static_cast<KeyPointID>(match.feature_train_idx);
+                    point_to_track_[{link.train_frame, static_cast<KeyPointID>(match.feature_train_idx)}] = tid;
                 }
             }
 
@@ -86,6 +88,6 @@ namespace algo
 
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
         const Intrinsics &intrinsics,
-        const VideoFrameData &frames,
-        const VideoDescriptorsMatches &descriptor_matches);
+        const std::vector<FrameData> &frames,
+        const std::vector<FrameMatch> &descriptor_matches);
 }

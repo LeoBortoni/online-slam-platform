@@ -1,4 +1,4 @@
-#include <Eigen/Dense> // MUST be included before OpenCV Eigen bridge
+#include <Eigen/Dense>
 #include <vector>
 #include <optional>
 #include <expected>
@@ -28,11 +28,11 @@ namespace algo
 
         struct MatchRecognition
         {
-            std::vector<cv::DMatch> tracked;
-            std::vector<cv::DMatch> untracked;
+            std::vector<FeatureMatch> tracked;
+            std::vector<FeatureMatch> untracked;
         };
 
-        std::expected<void, TrackerError> MapContainsMatchedFrames(const std::map<FrameID, const FrameData *const> &map, const FramePairMatches &match)
+        std::expected<void, TrackerError> MapContainsMatchedFrames(const std::map<FrameID, const FrameData *const> &map, const FrameMatch &match)
         {
             if (!(map.contains(match.query_frame) && map.contains(match.train_frame)))
             {
@@ -46,7 +46,7 @@ namespace algo
         std::pair<std::vector<cv::Point2f>, std::vector<cv::Point2f>> GetMatched2DPts(
             const FrameData &query_frame,
             const FrameData &train_frame,
-            const std::vector<cv::DMatch> &matches)
+            const std::vector<FeatureMatch> &matches)
         {
             std::vector<cv::Point2f> points1;
             std::vector<cv::Point2f> points2;
@@ -55,8 +55,8 @@ namespace algo
 
             for (const auto &match : matches)
             {
-                points1.emplace_back(query_frame.feature_pts[match.queryIdx].x, query_frame.feature_pts[match.queryIdx].y);
-                points2.emplace_back(train_frame.feature_pts[match.trainIdx].x, train_frame.feature_pts[match.trainIdx].y);
+                points1.emplace_back(query_frame.frame_features.feature_pts[match.feature_query_idx].x, query_frame.frame_features.feature_pts[match.feature_query_idx].y);
+                points2.emplace_back(train_frame.frame_features.feature_pts[match.feature_train_idx].x, train_frame.frame_features.feature_pts[match.feature_train_idx].y);
             }
 
             return {points1, points2};
@@ -69,7 +69,6 @@ namespace algo
             const std::vector<cv::Point2f> &pts1,
             const std::vector<cv::Point2f> &pts2)
         {
-            // 1. Force intrinsics to CV_64F (Eigen matrices are already double precision CV_64F when converted)
             cv::Mat k_mat;
             cv::eigen2cv(intrinsics.K, k_mat);
             cv::Mat k_64f;
@@ -91,16 +90,14 @@ namespace algo
             std::vector<cv::Point3f> all_points_3d;
             cv::convertPointsFromHomogeneous(points4D.t(), all_points_3d);
 
-            // 2. Build the Validity Mask (Cheirality and Error bounds)
             std::vector<bool> valid_mask(all_points_3d.size(), false);
-            const double MAX_REPROJ_ERR = 3.0; // Drop points worse than 3 pixels
-            const double MIN_DEPTH = 0.05;     // Drop points closer than 5cm to lens
+            const double MAX_REPROJ_ERR = 3.0;
+            const double MIN_DEPTH = 0.05;
 
             for (size_t i = 0; i < all_points_3d.size(); ++i)
             {
                 cv::Mat pt_3d = (cv::Mat_<double>(3, 1) << all_points_3d[i].x, all_points_3d[i].y, all_points_3d[i].z);
 
-                // --- CAMERA 1 CHECK ---
                 cv::Mat pt_local1 = r1_64f * pt_3d + t1_64f;
                 double z1 = pt_local1.at<double>(2, 0);
                 if (z1 < MIN_DEPTH)
@@ -112,7 +109,6 @@ namespace algo
                 if (std::hypot(u1 - pts1[i].x, v1 - pts1[i].y) > MAX_REPROJ_ERR)
                     continue;
 
-                // --- CAMERA 2 CHECK ---
                 cv::Mat pt_local2 = r2_64f * pt_3d + t2_64f;
                 double z2 = pt_local2.at<double>(2, 0);
                 if (z2 < MIN_DEPTH)
@@ -124,20 +120,19 @@ namespace algo
                 if (std::hypot(u2 - pts2[i].x, v2 - pts2[i].y) > MAX_REPROJ_ERR)
                     continue;
 
-                // Passed all geometry and error tests
                 valid_mask[i] = true;
             }
 
             return {all_points_3d, valid_mask};
         }
 
-        MatchRecognition RecognizeKnownFeatures(const FramePairMatches &match, const ReconstructionMap &recon_map)
+        MatchRecognition RecognizeKnownFeatures(const FrameMatch &match, const ReconstructionMap &recon_map)
         {
             MatchRecognition recognition;
 
-            for (const auto &kp_match : match.keypoint_matches)
+            for (const auto &kp_match : match.features_match)
             {
-                if (recon_map.GetTrackID(match.query_frame, kp_match.queryIdx).has_value())
+                if (recon_map.GetTrackID(match.query_frame, kp_match.feature_query_idx).has_value())
                 {
                     recognition.tracked.push_back(kp_match);
                 }
@@ -149,7 +144,7 @@ namespace algo
             return recognition;
         }
 
-        std::pair<std::vector<cv::Point3f>, std::vector<cv::Point2f>> RetriveTrackedPnP(const std::vector<cv::DMatch> &tracked_matches, FrameID frame_query_id, const FrameData &train_frame, const ReconstructionMap &recon_map)
+        std::pair<std::vector<cv::Point3f>, std::vector<cv::Point2f>> RetriveTrackedPnP(const std::vector<FeatureMatch> &tracked_matches, FrameID frame_query_id, const FrameData &train_frame, const ReconstructionMap &recon_map)
         {
             std::vector<cv::Point3f> obj_pts;
             std::vector<cv::Point2f> img_pts;
@@ -159,9 +154,9 @@ namespace algo
 
             for (const auto &kp_match : tracked_matches)
             {
-                TrackID tid = recon_map.GetTrackID(frame_query_id, kp_match.queryIdx).value();
+                TrackID tid = recon_map.GetTrackID(frame_query_id, kp_match.feature_query_idx).value();
                 obj_pts.push_back(recon_map.GetTrack(tid).pt_3d);
-                img_pts.emplace_back(train_frame.feature_pts[kp_match.trainIdx].x, train_frame.feature_pts[kp_match.trainIdx].y);
+                img_pts.emplace_back(train_frame.frame_features.feature_pts[kp_match.feature_train_idx].x, train_frame.frame_features.feature_pts[kp_match.feature_train_idx].y);
             }
             return {std::move(obj_pts), std::move(img_pts)};
         }
@@ -195,7 +190,7 @@ namespace algo
             return std::make_pair(std::move(CameraPose{R_eigen, T_eigen}), std::move(inliers));
         }
 
-        std::vector<Track> TriangulateNewTracks(const Intrinsics &intrinsics, const View &query, const View &train, const std::vector<cv::DMatch> &untracked)
+        std::vector<Track> TriangulateNewTracks(const Intrinsics &intrinsics, const View &query, const View &train, const std::vector<FeatureMatch> &untracked)
         {
             const auto &[pts1, pts2] = GetMatched2DPts(query.frame_data, train.frame_data, untracked);
 
@@ -211,8 +206,8 @@ namespace algo
             {
                 if (valid_mask[i])
                 {
-                    auto q_obs = std::make_pair(query.frame_data.id, static_cast<size_t>(untracked[i].queryIdx));
-                    auto t_obs = std::make_pair(train.frame_data.id, static_cast<size_t>(untracked[i].trainIdx));
+                    auto q_obs = std::make_pair(query.frame_data.id, static_cast<size_t>(untracked[i].feature_query_idx));
+                    auto t_obs = std::make_pair(train.frame_data.id, static_cast<size_t>(untracked[i].feature_train_idx));
                     tracks.push_back(Track{.pt_3d = points_3d[i], .observations = {q_obs, t_obs}});
                 }
             }
@@ -223,9 +218,9 @@ namespace algo
     ChainLink ComputeInitialChainLink(const Intrinsics &intrinsics,
                                       const FrameData &query_frame_data,
                                       const FrameData &train_frame_data,
-                                      const FramePairMatches &matches)
+                                      const FrameMatch &matches)
     {
-        auto [pts1, pts2] = GetMatched2DPts(query_frame_data, train_frame_data, matches.keypoint_matches);
+        auto [pts1, pts2] = GetMatched2DPts(query_frame_data, train_frame_data, matches.features_match);
 
         cv::Mat k_mat;
         cv::eigen2cv(intrinsics.K, k_mat);
@@ -247,11 +242,10 @@ namespace algo
         std::vector<Track> tracks;
         for (size_t i = 0; i < all_points_3d.size(); ++i)
         {
-            // Point must pass both OpenCV's RANSAC and our rigid geometry checks
             if (inlier_mask.at<uchar>(i) == 1 && valid_mask[i])
             {
-                auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].queryIdx));
-                auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.keypoint_matches[i].trainIdx));
+                auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.features_match[i].feature_query_idx));
+                auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.features_match[i].feature_train_idx));
                 tracks.push_back(Track{.pt_3d = all_points_3d[i], .observations = {query_frame, train_frame}});
             }
         }
@@ -289,7 +283,7 @@ namespace algo
             if (obs_it != track.observations.end())
             {
                 KeyPointID kp_id = obs_it->second;
-                const auto &fp = train_frame.feature_pts[kp_id];
+                const auto &fp = train_frame.frame_features.feature_pts[kp_id];
 
                 valid_2d.emplace_back(fp.x, fp.y);
                 valid_3d.emplace_back(track.pt_3d.x, track.pt_3d.y, track.pt_3d.z);
@@ -323,14 +317,14 @@ namespace algo
     std::expected<ReconstructionMap, TrackerError> ReconstructScene(const Intrinsics &intrinsics,
                                                                     const ChainLink &initial_link,
                                                                     const FrameDataMap &frame_map,
-                                                                    const std::span<const FramePairMatches *const> &valid_matches)
+                                                                    const std::span<const FrameMatch *const> &valid_matches)
     {
         ReconstructionMap recon_map(initial_link.query_frame, {Eigen::Matrix3d::Identity(), Eigen::Vector3d::Zero()});
         recon_map.AddChainLink(initial_link);
 
         for (size_t i = 1; i < valid_matches.size(); ++i)
         {
-            const FramePairMatches *match = valid_matches[i];
+            const FrameMatch *match = valid_matches[i];
             if (auto res = MapContainsMatchedFrames(frame_map, *match); !res)
             {
                 return std::unexpected(res.error());
@@ -351,7 +345,7 @@ namespace algo
 
             const auto &[train_pose, pnp_inliers] = pose_result_opt.value();
 
-            std::vector<cv::DMatch> known_matches;
+            std::vector<FeatureMatch> known_matches;
             for (int idx : pnp_inliers)
             {
                 known_matches.push_back(matches_recongnition.tracked[idx]);
@@ -379,21 +373,21 @@ namespace algo
 
     std::expected<ReconstructionMap, TrackerError> BuildReconstruction(
         const Intrinsics &intrinsics,
-        const VideoFrameData &frames,
-        const VideoDescriptorsMatches &descriptor_matches)
+        const std::vector<FrameData> &frames,
+        const std::vector<FrameMatch> &descriptor_matches)
     {
         std::map<FrameID, const FrameData *const> frame_data_map;
-        for (const auto &fd : frames.video_frame_data)
+        for (const auto &fd : frames)
         {
             frame_data_map.insert({fd.id, &fd});
         }
 
-        std::vector<const FramePairMatches *> valid_matches;
-        for (const auto &m : descriptor_matches.matches)
+        std::vector<const FrameMatch *> valid_matches;
+        for (const auto &m : descriptor_matches)
         {
-            if (m.has_value())
+            if (!m.features_match.empty())
             {
-                valid_matches.push_back(&m.value());
+                valid_matches.push_back(&m);
             }
         }
 
@@ -403,7 +397,7 @@ namespace algo
         }
 
         size_t idx = 0;
-        const FramePairMatches *first_match = valid_matches[idx];
+        const FrameMatch *first_match = valid_matches[idx];
 
         if (auto res = MapContainsMatchedFrames(frame_data_map, *first_match); !res)
         {

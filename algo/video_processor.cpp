@@ -2,9 +2,11 @@
 #include <opencv2/opencv.hpp>
 #include <expected>
 #include <memory>
+#include <ranges>
 
 #include "core.h"
 #include "video_processor.h"
+#include "converters.h"
 
 namespace algo
 {

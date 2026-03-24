@@ -11,18 +11,18 @@ namespace algo
 {
     namespace
     {
-        void ShowDebugFrame(const cv::Mat &frame, const std::optional<ImageFeatures> &data, int delay_ms = 1)
+        void ShowDebugFrame(const cv::Mat &frame, const std::optional<ImageFeatures> &data, int delay_ms = 10)
         {
             if (frame.empty())
                 return;
 
             cv::Mat output_img;
-            std::vector<cv::KeyPoint> kps;
-            kps.reserve(data->feature_pts.size());
-            std::ranges::transform(data->feature_pts, std::back_inserter(kps), ToCv);
 
             if (data)
             {
+                std::vector<cv::KeyPoint> kps;
+                kps.reserve(data->feature_pts.size());
+                std::ranges::transform(data->feature_pts, std::back_inserter(kps), ToCv);
                 cv::drawKeypoints(frame, kps, output_img,
                                   cv::Scalar(0, 255, 0), cv::DrawMatchesFlags::DEFAULT);
             }
@@ -58,7 +58,7 @@ namespace algo
 
         FrameData frame_data{
             .frame_features = std::move(*img_features),
-            .frame = frame_gray,
+            .frame = frame.clone(),
             .id = curr_frame_idx_};
 
         curr_frame_idx_++;

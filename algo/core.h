@@ -54,8 +54,8 @@ namespace algo
 
     struct FeatureMatch
     {
-        size_t feature_query_idx;
-        size_t feature_train_idx;
+        int feature_query_idx{-1};
+        int feature_train_idx{-1};
         float distance;
     };
 
