@@ -1,12 +1,12 @@
 #pragma once
 
-#include "contracts/i_features_matcher.h"
+#include "algo/contracts/i_features_matcher.h"
 
 #include <optional>
 
 #include <opencv2/opencv.hpp>
 
-#include "core.h"
+#include "algo/core.h"
 
 namespace algo
 {

@@ -8,8 +8,8 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core/eigen.hpp>
 
-#include "converters.h"
-#include "core.h"
+#include "algo/converters.h"
+#include "algo/core.h"
 
 namespace algo
 {

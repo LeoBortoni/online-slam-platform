@@ -5,7 +5,7 @@
 #include <opencv2/opencv.hpp>
 #include <fmt/core.h>
 
-#include "core.h"
+#include "algo/core.h"
 
 namespace visualizer
 {

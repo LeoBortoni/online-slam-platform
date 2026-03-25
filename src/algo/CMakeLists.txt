@@ -30,7 +30,7 @@ add_library(algo
     video_features_matcher.cpp
     )
 
-target_include_directories(algo PUBLIC "./")
+# target_include_directories(algo PUBLIC "./")
 
 target_link_libraries(
   algo

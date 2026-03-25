@@ -9,8 +9,8 @@
 #include <opencv2/opencv.hpp>
 #include <rerun.hpp>
 
-#include "core.h"
-#include "tracker.h"
+#include "algo/core.h"
+#include "algo/tracker.h"
 
 namespace visualizer
 {

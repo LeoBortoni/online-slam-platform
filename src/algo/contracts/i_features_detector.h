@@ -4,7 +4,7 @@
 #include <opencv2/opencv.hpp>
 #include <optional>
 
-#include "core.h"
+#include "algo/core.h"
 
 namespace algo
 {

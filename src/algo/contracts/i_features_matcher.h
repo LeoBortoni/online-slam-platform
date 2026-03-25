@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "core.h"
+#include "algo/core.h"
 
 namespace algo
 {

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "core.h"
-#include "tracker.h"
+#include "algo/core.h"
+#include "algo/tracker.h"
 
 namespace visualizer
 {
