@@ -16,7 +16,7 @@ namespace algo
         kFrameMismatch
     };
 
-    struct Track
+    struct Track1
     {
         cv::Point3f pt_3d;
         std::map<FrameID, KeyPointID> observations;
@@ -28,7 +28,7 @@ namespace algo
         FrameID train_frame;
         CameraPose train_pose;
         std::vector<FeatureMatch> known_matches;
-        std::vector<Track> new_tracks;
+        std::vector<Track1> new_tracks;
     };
 
     class ReconstructionMap
@@ -54,12 +54,12 @@ namespace algo
                 }
             }
 
-            for (const Track &track : link.new_tracks)
+            for (const Track1 &Track1 : link.new_tracks)
             {
                 TrackID new_id = next_track_id_++;
-                tracks_[new_id] = track;
+                tracks_[new_id] = Track1;
 
-                for (const auto &[fid, kpid] : track.observations)
+                for (const auto &[fid, kpid] : Track1.observations)
                 {
                     point_to_track_[{fid, kpid}] = new_id;
                 }
@@ -75,13 +75,13 @@ namespace algo
         }
 
         const CameraPose &GetPose(FrameID id) const { return poses_.at(id); }
-        const Track &GetTrack(TrackID id) const { return tracks_.at(id); }
+        const Track1 &GetTrack(TrackID id) const { return tracks_.at(id); }
         const std::map<FrameID, CameraPose> &GetAllPoses() const { return poses_; }
-        const std::map<TrackID, Track> &GetAllTracks() const { return tracks_; }
+        const std::map<TrackID, Track1> &GetAllTracks() const { return tracks_; }
 
     private:
         std::map<FrameID, CameraPose> poses_;
-        std::map<TrackID, Track> tracks_;
+        std::map<TrackID, Track1> tracks_;
         std::map<std::pair<FrameID, KeyPointID>, TrackID> point_to_track_;
         TrackID next_track_id_{0};
     };

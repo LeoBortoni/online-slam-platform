@@ -4,13 +4,15 @@
 #include <filesystem>
 #include <windows.h>
 
-#include "algo/video_processor.h"
-#include "algo/intrinsics_estimator.h"
-#include "algo/frame_processor.h"
+#include "algo/atlas.h"
 #include "algo/features/features_detector.h"
+#include "algo/features/features_matcher.h"
+#include "algo/frame_processor.h"
+#include "algo/intrinsics_estimator.h"
 #include "algo/tracker.h"
 #include "algo/video_features_matcher.h"
-#include "algo/features/features_matcher.h"
+#include "algo/video_processor.h"
+#include "algo/video_reconstructor.h"
 #include "visualizer/cloud_visualizer.h"
 #include "visualizer/video_matches.h"
 
@@ -42,8 +44,9 @@ int main(int argc, char *argv[])
     algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
     // algo::Camera camera_matrix = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
 
-    auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
-    visualizer::PlotReconstruction(res.value(), intrinsics);
+    // auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
+    // visualizer::PlotReconstruction(res.value(), intrinsics);
+    algo::VideoReconstructor video_reconstructor;
 
     return 0;
 }

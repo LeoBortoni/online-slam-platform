@@ -3,6 +3,8 @@
 #include <vector>
 #include <optional>
 #include <map>
+#include <memory>
+
 #include <opencv2/opencv.hpp>
 #include <Eigen/Core>
 
@@ -19,7 +21,6 @@ namespace algo
         int class_id = -1;
     };
 
-    // Each col is a feature description
     using Descriptors = Eigen::Matrix<uint8_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
 
     struct ImageFeatures
@@ -64,5 +65,34 @@ namespace algo
         FrameID query_frame;
         FrameID train_frame;
         std::vector<FeatureMatch> features_match;
+    };
+
+    using Descriptor = Eigen::RowVector<uint8_t, Eigen::Dynamic>;
+
+    struct Track
+    {
+        TrackID id;
+        Eigen::Vector3d pt3d;
+        Descriptor representative_descriptor;
+    };
+
+    struct CovisibilityEdge
+    {
+        FrameID target_node;
+        size_t shared_tracks_count;
+    };
+
+    struct FeatureObservation
+    {
+        TrackID track_id;
+        Eigen::Vector2f pt_2d;
+    };
+
+    struct SceneNode
+    {
+        FrameID frame_id;
+        CameraPose camera_pose;
+        std::vector<FeatureObservation> observations;
+        std::map<FrameID, CovisibilityEdge> covisible_nodes;
     };
 }

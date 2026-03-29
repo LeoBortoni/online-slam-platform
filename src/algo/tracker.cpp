@@ -190,7 +190,7 @@ namespace algo
             return std::make_pair(std::move(CameraPose{R_eigen, T_eigen}), std::move(inliers));
         }
 
-        std::vector<Track> TriangulateNewTracks(const Intrinsics &intrinsics, const View &query, const View &train, const std::vector<FeatureMatch> &untracked)
+        std::vector<Track1> TriangulateNewTracks(const Intrinsics &intrinsics, const View &query, const View &train, const std::vector<FeatureMatch> &untracked)
         {
             const auto &[pts1, pts2] = GetMatched2DPts(query.frame_data, train.frame_data, untracked);
 
@@ -200,7 +200,7 @@ namespace algo
             }
 
             auto [points_3d, valid_mask] = TriangulatePts(query.pose, train.pose, intrinsics, pts1, pts2);
-            std::vector<Track> tracks;
+            std::vector<Track1> tracks;
 
             for (size_t i = 0; i < points_3d.size(); ++i)
             {
@@ -208,7 +208,7 @@ namespace algo
                 {
                     auto q_obs = std::make_pair(query.frame_data.id, static_cast<size_t>(untracked[i].feature_query_idx));
                     auto t_obs = std::make_pair(train.frame_data.id, static_cast<size_t>(untracked[i].feature_train_idx));
-                    tracks.push_back(Track{.pt_3d = points_3d[i], .observations = {q_obs, t_obs}});
+                    tracks.push_back(Track1{.pt_3d = points_3d[i], .observations = {q_obs, t_obs}});
                 }
             }
             return tracks;
@@ -239,14 +239,14 @@ namespace algo
 
         auto [all_points_3d, valid_mask] = TriangulatePts(initial_pose, camera_pose, intrinsics, pts1, pts2);
 
-        std::vector<Track> tracks;
+        std::vector<Track1> tracks;
         for (size_t i = 0; i < all_points_3d.size(); ++i)
         {
             if (inlier_mask.at<uchar>(i) == 1 && valid_mask[i])
             {
                 auto query_frame = std::make_pair(query_frame_data.id, static_cast<size_t>(matches.features_match[i].feature_query_idx));
                 auto train_frame = std::make_pair(train_frame_data.id, static_cast<size_t>(matches.features_match[i].feature_train_idx));
-                tracks.push_back(Track{.pt_3d = all_points_3d[i], .observations = {query_frame, train_frame}});
+                tracks.push_back(Track1{.pt_3d = all_points_3d[i], .observations = {query_frame, train_frame}});
             }
         }
 
@@ -277,16 +277,16 @@ namespace algo
         valid_2d.reserve(link.new_tracks.size());
         valid_3d.reserve(link.new_tracks.size());
 
-        for (const auto &track : link.new_tracks)
+        for (const auto &Track1 : link.new_tracks)
         {
-            auto obs_it = track.observations.find(link.train_frame);
-            if (obs_it != track.observations.end())
+            auto obs_it = Track1.observations.find(link.train_frame);
+            if (obs_it != Track1.observations.end())
             {
                 KeyPointID kp_id = obs_it->second;
                 const auto &fp = train_frame.frame_features.feature_pts[kp_id];
 
                 valid_2d.emplace_back(fp.x, fp.y);
-                valid_3d.emplace_back(track.pt_3d.x, track.pt_3d.y, track.pt_3d.z);
+                valid_3d.emplace_back(Track1.pt_3d.x, Track1.pt_3d.y, Track1.pt_3d.z);
             }
         }
 
@@ -354,7 +354,7 @@ namespace algo
             View query_view{query_frame, recon_map.GetPose(query_frame.id)};
             View train_view{train_frame, train_pose};
 
-            std::vector<Track> new_tracks = TriangulateNewTracks(intrinsics, query_view, train_view, matches_recongnition.untracked);
+            std::vector<Track1> new_tracks = TriangulateNewTracks(intrinsics, query_view, train_view, matches_recongnition.untracked);
 
             ChainLink link{.query_frame = match->query_frame,
                            .train_frame = match->train_frame,
