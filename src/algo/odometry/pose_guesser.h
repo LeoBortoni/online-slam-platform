@@ -20,13 +20,13 @@ namespace algo
 
         PoseGuesser() = default;
         std::optional<Result> GuessRelativePose(const Intrinsics &intrinsics,
-                                                const Eigen::Matrix2Xf &pts1,
-                                                const Eigen::Matrix2Xf &pts2);
+                                                const Eigen::Matrix2Xd &pts1,
+                                                const Eigen::Matrix2Xd &pts2);
     };
 
     std::optional<PoseGuesser::Result> PoseGuesser::GuessRelativePose(const Intrinsics &intrinsics,
-                                                                      const Eigen::Matrix2Xf &pts1,
-                                                                      const Eigen::Matrix2Xf &pts2)
+                                                                      const Eigen::Matrix2Xd &pts1,
+                                                                      const Eigen::Matrix2Xd &pts2)
     {
         if (pts1.cols() < 5)
         {
@@ -36,8 +36,8 @@ namespace algo
         cv::Mat k_mat;
         cv::eigen2cv(intrinsics.K, k_mat);
 
-        cv::Mat cv_pts1(pts1.cols(), 1, CV_32FC2, const_cast<float *>(pts1.data()));
-        cv::Mat cv_pts2(pts2.cols(), 1, CV_32FC2, const_cast<float *>(pts2.data()));
+        cv::Mat cv_pts1(pts1.cols(), 1, CV_64FC2, const_cast<double *>(pts1.data()));
+        cv::Mat cv_pts2(pts2.cols(), 1, CV_64FC2, const_cast<double *>(pts2.data()));
 
         cv::Mat inlier_mask;
         cv::Mat E = cv::findEssentialMat(cv_pts1, cv_pts2, k_mat, cv::RANSAC, 0.999, 1.0, inlier_mask);

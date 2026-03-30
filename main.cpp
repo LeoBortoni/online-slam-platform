@@ -46,7 +46,11 @@ int main(int argc, char *argv[])
 
     // auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
     // visualizer::PlotReconstruction(res.value(), intrinsics);
-    algo::VideoReconstructor video_reconstructor;
+    algo::PoseGuesser pose_guesser;
+    algo::Triangulator triangulator;
+    algo::Initializer initializer(pose_guesser, triangulator);
+
+    algo::VideoReconstructor video_reconstructor(initializer);
 
     return 0;
 }

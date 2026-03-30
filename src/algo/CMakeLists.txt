@@ -23,6 +23,10 @@ add_library(algo
     intrinsics_estimator.h
     metrics/reproj_error.cpp
     metrics/reproj_error.h
+    odometry/initializer.h
+    odometry/pose_guesser.h
+    odometry/triangulator.h
+    points_from_matches.h
     tracker.cpp
     tracker.h
     video_features_matcher.cpp
@@ -31,7 +35,6 @@ add_library(algo
     video_processor.h
     video_reconstructor.cpp
     video_reconstructor.h
-    pose_guesser.h
     )
 
 # target_include_directories(algo PUBLIC "./")

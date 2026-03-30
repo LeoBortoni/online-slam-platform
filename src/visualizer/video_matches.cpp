@@ -6,6 +6,7 @@
 #include <fmt/core.h>
 
 #include "algo/core.h"
+#include "algo/converters.h"
 
 namespace visualizer
 {
@@ -39,12 +40,12 @@ namespace visualizer
 
                 for (const auto &fp : data_curr.frame_features.feature_pts)
                 {
-                    kp_curr.emplace_back(fp.x, fp.y, fp.size, fp.angle, fp.response, fp.octave, fp.class_id);
+                    kp_curr.emplace_back(algo::ToCv(fp));
                 }
 
                 for (const auto &fp : data_next.frame_features.feature_pts)
                 {
-                    kp_next.emplace_back(fp.x, fp.y, fp.size, fp.angle, fp.response, fp.octave, fp.class_id);
+                    kp_next.emplace_back(algo::ToCv(fp));
                 }
 
                 std::vector<cv::DMatch> cv_matches;

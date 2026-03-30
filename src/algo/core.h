@@ -12,11 +12,11 @@ namespace algo
 {
     struct FeaturePoint
     {
-        float x;
-        float y;
-        float size = 0.0f;
-        float angle = -1.0f;
-        float response = 0.0f;
+        double x;
+        double y;
+        double size = 0.0;
+        double angle = -1.0;
+        double response = 0.0;
         int octave = 0;
         int class_id = -1;
     };
