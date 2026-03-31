@@ -8,6 +8,7 @@ find_package(Eigen3 CONFIG REQUIRED)
 
 add_library(algo 
     atlas.h
+    atlas.cpp
     contracts/i_features_detector.h
     contracts/i_frame_processor.h
     contracts/i_intrinsics_estimator.h
@@ -23,10 +24,12 @@ add_library(algo
     intrinsics_estimator.h
     metrics/reproj_error.cpp
     metrics/reproj_error.h
-    odometry/initializer.h
+    odometry/epipolar_estimator.h
     odometry/pose_guesser.h
     odometry/triangulator.h
     points_from_matches.h
+    scene_graph/scene_graph.h
+    scene_graph/scene_graph.cpp
     tracker.cpp
     tracker.h
     video_features_matcher.cpp

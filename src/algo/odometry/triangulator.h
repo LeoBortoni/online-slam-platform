@@ -20,11 +20,11 @@ namespace algo
                                                  const Eigen::Matrix2Xd &pts2);
     };
 
-    std::optional<Eigen::Matrix3Xd> Triangulator::GetPts3D(const Intrinsics &intrinsics,
-                                                           const CameraPose &pose1,
-                                                           const CameraPose &pose2,
-                                                           const Eigen::Matrix2Xd &pts1,
-                                                           const Eigen::Matrix2Xd &pts2)
+    inline std::optional<Eigen::Matrix3Xd> Triangulator::GetPts3D(const Intrinsics &intrinsics,
+                                                                  const CameraPose &pose1,
+                                                                  const CameraPose &pose2,
+                                                                  const Eigen::Matrix2Xd &pts1,
+                                                                  const Eigen::Matrix2Xd &pts2)
     {
         if (pts1.cols() < 1 || pts1.cols() != pts2.cols())
         {
@@ -45,12 +45,12 @@ namespace algo
         cv::Mat cv_pts1(1, pts1.cols(), CV_64FC2, const_cast<double *>(pts1.data()));
         cv::Mat cv_pts2(1, pts2.cols(), CV_64FC2, const_cast<double *>(pts2.data()));
 
-        Eigen::Matrix<double, 4, Eigen::Dynamic, Eigen::RowMajor> pts4D_d(4, pts1.cols());
-        cv::Mat cv_pts4D(4, pts1.cols(), CV_64FC1, pts4D_d.data());
+        Eigen::Matrix<double, 4, Eigen::Dynamic, Eigen::RowMajor> pts4D(4, pts1.cols());
+        cv::Mat cv_pts4D(4, pts1.cols(), CV_64FC1, pts4D.data());
 
         cv::triangulatePoints(cv_P1, cv_P2, cv_pts1, cv_pts2, cv_pts4D);
 
-        Eigen::Matrix3Xd pts3D = pts4D_d.topRows<3>().array().rowwise() / pts4D_d.row(3).array();
+        Eigen::Matrix3Xd pts3D = pts4D.colwise().hnormalized();
 
         return std::move(pts3D);
     }

@@ -85,7 +85,7 @@ namespace algo
     struct FeatureObservation
     {
         TrackID track_id;
-        Eigen::Vector2f pt_2d;
+        Eigen::Vector2d pt2d;
     };
 
     struct SceneNode

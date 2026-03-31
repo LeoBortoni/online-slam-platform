@@ -10,18 +10,18 @@ namespace algo
 {
     struct MatchedCoordinates
     {
-        Eigen::Matrix2Xf query_pts;
-        Eigen::Matrix2Xf train_pts;
+        Eigen::Matrix2Xd query_pts;
+        Eigen::Matrix2Xd train_pts;
     };
 
-    MatchedCoordinates GetMatched2DPts(
+    inline MatchedCoordinates Points2DFromMatches(
         const std::vector<FeaturePoint> &query_pts,
         const std::vector<FeaturePoint> &train_pts,
         const std::vector<FeatureMatch> &matches)
     {
         const size_t num_matches = matches.size();
-        Eigen::Matrix2Xf pts1(2, num_matches);
-        Eigen::Matrix2Xf pts2(2, num_matches);
+        Eigen::Matrix2Xd pts1(2, num_matches);
+        Eigen::Matrix2Xd pts2(2, num_matches);
 
         for (size_t i = 0; i < num_matches; ++i)
         {

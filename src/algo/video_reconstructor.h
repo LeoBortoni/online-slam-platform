@@ -4,7 +4,7 @@
 
 #include "algo/core.h"
 #include "algo/atlas.h"
-#include "algo/odometry/initializer.h"
+#include "algo/odometry/epipolar_estimator.h"
 
 namespace algo
 {
@@ -17,13 +17,13 @@ namespace algo
             kInternal
         };
 
-        VideoReconstructor(Initializer initializer) : initializer_(initializer) {}
+        VideoReconstructor(EpipolarEstimator &epipolar_estimator) : epipolar_estimator_(epipolar_estimator) {}
 
         std::expected<Atlas, Error> Reconstruct(const Intrinsics &intrinsics,
                                                 const std::vector<FrameData> &frames,
                                                 const std::vector<FrameMatch> &descriptor_matches);
 
     private:
-        Initializer &initializer_;
+        EpipolarEstimator &epipolar_estimator_;
     };
 }

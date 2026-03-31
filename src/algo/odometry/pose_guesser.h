@@ -15,7 +15,7 @@ namespace algo
         struct Result
         {
             CameraPose relative_pose;
-            std::vector<bool> inliners_pts2d;
+            std::vector<size_t> inliners_pts2d;
         };
 
         PoseGuesser() = default;
@@ -24,9 +24,9 @@ namespace algo
                                                 const Eigen::Matrix2Xd &pts2);
     };
 
-    std::optional<PoseGuesser::Result> PoseGuesser::GuessRelativePose(const Intrinsics &intrinsics,
-                                                                      const Eigen::Matrix2Xd &pts1,
-                                                                      const Eigen::Matrix2Xd &pts2)
+    inline std::optional<PoseGuesser::Result> PoseGuesser::GuessRelativePose(const Intrinsics &intrinsics,
+                                                                             const Eigen::Matrix2Xd &pts1,
+                                                                             const Eigen::Matrix2Xd &pts2)
     {
         if (pts1.cols() < 5)
         {
@@ -59,11 +59,14 @@ namespace algo
         cv::cv2eigen(R_cv, camera_pose.R);
         cv::cv2eigen(t_cv, camera_pose.T);
 
-        std::vector<bool> inliers_vec;
+        std::vector<size_t> inliers_vec;
         inliers_vec.reserve(inlier_mask.rows);
-        for (int i = 0; i < inlier_mask.rows; ++i)
+        for (size_t i = 0; i < inlier_mask.rows; ++i)
         {
-            inliers_vec.push_back(inlier_mask.at<uint8_t>(i) != 0);
+            if (inlier_mask.at<uint8_t>(i) != 0)
+            {
+                inliers_vec.push_back(i);
+            }
         }
 
         return Result{std::move(camera_pose), std::move(inliers_vec)};

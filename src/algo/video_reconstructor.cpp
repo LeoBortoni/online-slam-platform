@@ -7,9 +7,10 @@
 namespace algo
 {
 
-    std::expected<Atlas, VideoReconstructor::Error> VideoReconstructor::Reconstruct(const Intrinsics &intrinsics,
-                                                                                    const std::vector<FrameData> &frames_data,
-                                                                                    const std::vector<FrameMatch> &frames_match)
+    std::expected<Atlas, VideoReconstructor::Error>
+    VideoReconstructor::Reconstruct(const Intrinsics &intrinsics,
+                                    const std::vector<FrameData> &frames_data,
+                                    const std::vector<FrameMatch> &frames_match)
     {
         Atlas atlas;
 
