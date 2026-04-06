@@ -88,10 +88,15 @@ namespace algo
         Eigen::Vector2d pt2d;
     };
 
-    struct SceneNode
+    class SceneNode
     {
-        FrameID frame_id;
-        CameraPose camera_pose;
+    public:
+        SceneNode() = delete;
+        SceneNode(FrameID id, CameraPose pose) : id_(id), pose_(pose) {}
+
+    public:
+        FrameID id_;
+        CameraPose pose_;
         std::vector<FeatureObservation> observations;
         std::map<FrameID, CovisibilityEdge> covisible_nodes;
     };

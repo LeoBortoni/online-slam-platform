@@ -3,8 +3,8 @@
 #include <expected>
 
 #include "algo/core.h"
-#include "algo/atlas.h"
-#include "algo/odometry/epipolar_estimator.h"
+#include "algo/scene_graph/scene_graph.h"
+#include "algo/odometry/geometry_initializer.h"
 
 namespace algo
 {
@@ -14,16 +14,17 @@ namespace algo
         enum class Error
         {
             kLostTrack,
+            KImpossibleToInitialize,
             kInternal
         };
 
-        VideoReconstructor(EpipolarEstimator &epipolar_estimator) : epipolar_estimator_(epipolar_estimator) {}
+        VideoReconstructor(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
 
-        std::expected<Atlas, Error> Reconstruct(const Intrinsics &intrinsics,
-                                                const std::vector<FrameData> &frames,
-                                                const std::vector<FrameMatch> &descriptor_matches);
+        std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error> Reconstruct(const Intrinsics &intrinsics,
+                                                                                          const std::vector<FrameData> &frames_data,
+                                                                                          const std::vector<FrameMatch> &frames_match);
 
     private:
-        EpipolarEstimator &epipolar_estimator_;
+        GeometryInitializer &geometry_initializer_;
     };
 }

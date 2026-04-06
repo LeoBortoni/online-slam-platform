@@ -3,17 +3,44 @@
 #include <vector>
 
 #include "algo/atlas.h"
+#include "algo/core.h"
 
 namespace algo
 {
-    void SceneGraph::RegisterNode(const SceneNode &node)
+    namespace
     {
-        atlas_.AddNode(node);
+        size_t ComputeEdgeWeight(const SceneNode &node_a, const SceneNode &node_b)
+        {
+            auto get_sorted_tracks = [](const SceneNode &node) -> std::vector<TrackID>
+            {
+                std::vector<TrackID> node_tracks;
+                node_tracks.reserve(node.observations.size());
+                for (const auto &obs : node.observations)
+                {
+                    node_tracks.push_back(obs.track_id);
+                }
+                std::sort(node_tracks.begin(), node_tracks.end());
+                return node_tracks;
+            };
+
+            std::vector<TrackID> sorted_tracks_a = get_sorted_tracks(node_a);
+            std::vector<TrackID> sorted_tracks_b = get_sorted_tracks(node_b);
+            std::vector<TrackID> shared_tracks;
+
+            std::set_intersection(sorted_tracks_a.begin(), sorted_tracks_a.end(), sorted_tracks_b.begin(), sorted_tracks_b.end(), std::back_inserter(shared_tracks));
+            size_t weight = shared_tracks.size();
+            return weight;
+        }
+    }
+
+    void SceneGraph::AddNode(const SceneNode &node)
+    {
+        atlas_->AddNode(node);
     }
 
     TrackID SceneGraph::RegisterTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor)
     {
-        return atlas_.CreateTrack(pt3d, descriptor);
+        return atlas_->CreateTrack(pt3d, descriptor);
     }
 
     void SceneGraph::LinkObservation(FrameID frame_id, TrackID track_id, const Eigen::Vector2d &pt2d)
@@ -21,39 +48,19 @@ namespace algo
         FeatureObservation obs;
         obs.track_id = track_id;
         obs.pt2d = pt2d;
-        atlas_.AddObservation(frame_id, obs);
+        atlas_->AddObservation(frame_id, obs);
     }
 
-    void SceneGraph::AddCovisibilityEdge(FrameID node_a, FrameID node_b)
+    void SceneGraph::AddCovisibilityEdge(FrameID node_a_id, FrameID node_b_id)
     {
-        SceneNode &node_a_obj = atlas_.GetNode(node_a);
-        SceneNode &node_b_obj = atlas_.GetNode(node_b);
+        size_t weight = ComputeEdgeWeight(atlas_->GetNode(node_a_id), atlas_->GetNode(node_b_id));
 
-        std::vector<TrackID> tracks_a;
-        tracks_a.reserve(node_a_obj.observations.size());
-        for (const auto &obs : node_a_obj.observations)
-        {
-            tracks_a.push_back(obs.track_id);
-        }
-        std::sort(tracks_a.begin(), tracks_a.end());
-
-        std::vector<TrackID> tracks_b;
-        tracks_b.reserve(node_b_obj.observations.size());
-        for (const auto &obs : node_b_obj.observations)
-        {
-            tracks_b.push_back(obs.track_id);
-        }
-        std::sort(tracks_b.begin(), tracks_b.end());
-
-        std::vector<TrackID> shared_tracks;
-        std::set_intersection(tracks_a.begin(), tracks_a.end(), tracks_b.begin(), tracks_b.end(), std::back_inserter(shared_tracks));
-
-        size_t weight = shared_tracks.size();
-
+        SceneNode &node_a = atlas_->GetNode(node_a_id);
+        SceneNode &node_b = atlas_->GetNode(node_b_id);
         if (weight > 0)
         {
-            node_a_obj.covisible_nodes[node_b] = CovisibilityEdge{.target_node = node_b, .shared_tracks_count = weight};
-            node_b_obj.covisible_nodes[node_a] = CovisibilityEdge{.target_node = node_a, .shared_tracks_count = weight};
+            node_a.covisible_nodes[node_b_id] = CovisibilityEdge{.target_node = node_b_id, .shared_tracks_count = weight};
+            node_b.covisible_nodes[node_a_id] = CovisibilityEdge{.target_node = node_a_id, .shared_tracks_count = weight};
         }
     }
 }

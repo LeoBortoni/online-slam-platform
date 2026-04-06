@@ -24,7 +24,10 @@ add_library(algo
     intrinsics_estimator.h
     metrics/reproj_error.cpp
     metrics/reproj_error.h
-    odometry/epipolar_estimator.h
+    odometry/geometry_initializer.h
+    odometry/geometry_initializer.cpp
+    odometry/triangulator.cpp
+    odometry/pose_guesser.cpp
     odometry/pose_guesser.h
     odometry/triangulator.h
     points_from_matches.h
