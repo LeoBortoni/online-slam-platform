@@ -6,6 +6,7 @@
 #include <Eigen/Dense>
 
 #include "core.h"
+#include "algo/scene_graph/scene_node.h"
 
 namespace algo
 {
@@ -14,8 +15,10 @@ namespace algo
     public:
         Atlas() = default;
 
-        TrackID CreateTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
+        static Track CreateTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
+
         void AddNode(const SceneNode &node);
+        void AddTrack(const Track &track);
         void AddObservation(FrameID frame_id, const FeatureObservation &obs);
 
         const Track &GetTrack(TrackID id) const;
@@ -34,6 +37,6 @@ namespace algo
         std::vector<const Track *> track_ptrs_;
         std::vector<const SceneNode *> node_ptrs_;
 
-        size_t tracks_counter_{0};
+        inline static size_t tracks_counter_{0};
     };
 }

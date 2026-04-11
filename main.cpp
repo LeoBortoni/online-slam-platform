@@ -48,9 +48,10 @@ int main(int argc, char *argv[])
     // visualizer::PlotReconstruction(res.value(), intrinsics);
     algo::PoseGuesser pose_guesser;
     algo::Triangulator triangulator;
-    algo::GeometryInitializer epipolar_estimator(pose_guesser, triangulator);
+    algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator);
+    algo::FirstNodeComputer first_node_computer(geometry_initializer);
 
-    algo::VideoReconstructor video_reconstructor(epipolar_estimator);
+    algo::VideoReconstructor video_reconstructor(first_node_computer);
 
     return 0;
 }

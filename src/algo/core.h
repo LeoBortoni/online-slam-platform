@@ -87,17 +87,4 @@ namespace algo
         TrackID track_id;
         Eigen::Vector2d pt2d;
     };
-
-    class SceneNode
-    {
-    public:
-        SceneNode() = delete;
-        SceneNode(FrameID id, CameraPose pose) : id_(id), pose_(pose) {}
-
-    public:
-        FrameID id_;
-        CameraPose pose_;
-        std::vector<FeatureObservation> observations;
-        std::map<FrameID, CovisibilityEdge> covisible_nodes;
-    };
 }

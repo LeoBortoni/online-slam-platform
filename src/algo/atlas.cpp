@@ -4,18 +4,22 @@
 
 namespace algo
 {
-    TrackID Atlas::CreateTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor)
+    Track Atlas::CreateTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor)
     {
         TrackID new_id = tracks_counter_;
-        tracks_.insert({new_id, Track{new_id, pt3d, descriptor}});
-        track_ptrs_.push_back(&tracks_.at(new_id));
         tracks_counter_++;
-        return new_id;
+        return Track{new_id, pt3d, descriptor};
+    }
+
+    void Atlas::AddTrack(const Track &track)
+    {
+        tracks_.insert({track.id, track});
+        track_ptrs_.push_back(&tracks_.at(track.id));
     }
 
     void Atlas::AddNode(const SceneNode &node)
     {
-        auto [it, inserted] = nodes_.insert({node.frame_id, node});
+        auto [it, inserted] = nodes_.insert({node.Id(), node});
         if (inserted)
         {
             node_ptrs_.push_back(&it->second);

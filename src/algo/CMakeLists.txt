@@ -33,6 +33,9 @@ add_library(algo
     points_from_matches.h
     scene_graph/scene_graph.h
     scene_graph/scene_graph.cpp
+    scene_graph/scene_node.h
+    scene_graph/node_creator.h
+    scene_graph/node_creator.cpp
     tracker.cpp
     tracker.h
     video_features_matcher.cpp

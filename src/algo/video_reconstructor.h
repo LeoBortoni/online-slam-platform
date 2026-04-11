@@ -4,7 +4,7 @@
 
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
-#include "algo/odometry/geometry_initializer.h"
+#include "algo/scene_graph/node_creator.h"
 
 namespace algo
 {
@@ -18,13 +18,13 @@ namespace algo
             kInternal
         };
 
-        VideoReconstructor(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
+        VideoReconstructor(FirstNodeComputer &first_node_computer) : first_node_computer_(first_node_computer) {}
 
         std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error> Reconstruct(const Intrinsics &intrinsics,
                                                                                           const std::vector<FrameData> &frames_data,
                                                                                           const std::vector<FrameMatch> &frames_match);
 
     private:
-        GeometryInitializer &geometry_initializer_;
+        FirstNodeComputer &first_node_computer_;
     };
 }

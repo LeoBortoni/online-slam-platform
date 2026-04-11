@@ -40,7 +40,9 @@ namespace algo
 
     TrackID SceneGraph::RegisterTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor)
     {
-        return atlas_->CreateTrack(pt3d, descriptor);
+        Track track = Atlas::CreateTrack(pt3d, descriptor);
+        atlas_->AddTrack(track);
+        return track.id;
     }
 
     void SceneGraph::LinkObservation(FrameID frame_id, TrackID track_id, const Eigen::Vector2d &pt2d)
