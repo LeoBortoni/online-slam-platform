@@ -19,6 +19,7 @@ namespace algo
             Eigen::Matrix3Xd pts_3d;
             Eigen::Matrix2Xd pts1_2d;
             Eigen::Matrix2Xd pts2_2d;
+            Descriptors descriptors;
         };
 
         GeometryInitializer(PoseGuesser &pose_guesser, Triangulator &triangulator) : pose_guesser_(pose_guesser),

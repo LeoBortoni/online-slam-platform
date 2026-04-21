@@ -35,6 +35,7 @@ namespace algo
         const std::vector<size_t> &inlier_pts2d = guess_result->inliners_pts2d;
         Eigen::Matrix2Xd filtered_pts1 = pts1(Eigen::all, inlier_pts2d);
         Eigen::Matrix2Xd filtered_pts2 = pts2(Eigen::all, inlier_pts2d);
+        Descriptors descriptors = fd2.frame_features.descriptors(Eigen::all, inlier_pts2d);
         CameraPose origin{.R = Eigen::Matrix3d::Identity(), .T = Eigen::Vector3d::Zero()};
 
         std::optional<Eigen::Matrix3Xd> pts3d_res = triangulator_.GetPts3D(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2);
@@ -45,9 +46,12 @@ namespace algo
             return std::nullopt;
         }
 
-        return Result{.relative_pose = std::move(relative_pose),
-                      .pts_3d = std::move(*pts3d_res),
-                      .pts1_2d = std::move(filtered_pts1),
-                      .pts2_2d = std::move(filtered_pts1)};
+        return Result{
+            .relative_pose = std::move(relative_pose),
+            .pts_3d = std::move(*pts3d_res),
+            .pts1_2d = std::move(filtered_pts1),
+            .pts2_2d = std::move(filtered_pts1),
+            .descriptors = std::move(descriptors) // TODO: Solve this. Using fd2 for now
+        };
     }
 }

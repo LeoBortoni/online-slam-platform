@@ -15,7 +15,7 @@ namespace algo
     public:
         Atlas() = default;
 
-        static Track CreateTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
+        Track CreateTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
 
         void AddNode(const SceneNode &node);
         void AddTrack(const Track &track);

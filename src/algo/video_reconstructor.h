@@ -4,7 +4,7 @@
 
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
-#include "algo/scene_graph/node_creator.h"
+#include "algo/scene_graph/node_computer.h"
 
 namespace algo
 {

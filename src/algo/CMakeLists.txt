@@ -34,8 +34,8 @@ add_library(algo
     scene_graph/scene_graph.h
     scene_graph/scene_graph.cpp
     scene_graph/scene_node.h
-    scene_graph/node_creator.h
-    scene_graph/node_creator.cpp
+    scene_graph/node_computer.h
+    scene_graph/node_computer.cpp
     tracker.cpp
     tracker.h
     video_features_matcher.cpp
