@@ -413,6 +413,6 @@ namespace algo
         std::cout << initial_link.train_pose.T << std::endl;
         std::cout << initial_link.train_pose.R << std::endl;
 
-        return ReconstructScene(intrinsics, initial_link, frame_data_map, std::span(valid_matches).subspan(idx));
+        return std::unexpected{TrackerError::kTooFewDescriptors};
     }
 }

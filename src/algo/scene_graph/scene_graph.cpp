@@ -66,4 +66,24 @@ namespace algo
             node_b.covisible_nodes[node_a_id] = CovisibilityEdge{.target_node = node_a_id, .shared_tracks_count = weight};
         }
     }
+
+    const Track &SceneGraph::GetTrack(TrackID id) const
+    {
+        return atlas_->GetTrack(id);
+    }
+
+    Track &SceneGraph::GetTrack(TrackID id)
+    {
+        return atlas_->GetTrack(id);
+    }
+
+    const SceneNode &SceneGraph::GetNode(FrameID id) const
+    {
+        return atlas_->GetNode(id);
+    }
+
+    SceneNode &SceneGraph::GetNode(FrameID id)
+    {
+        return atlas_->GetNode(id);
+    }
 }

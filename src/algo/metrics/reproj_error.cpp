@@ -28,9 +28,9 @@ namespace algo
         return ReprojErrorResult{.mean = mean, .std = std};
     }
 
-    void ComputeSuspiciousPoints(const Eigen::Matrix2Xd &pts_2d,
-                                 const Eigen::Matrix3Xd &pts_3d,
-                                 const Eigen::Matrix<double, 3, 4> &P)
+    void LogSuspiciousPoints(const Eigen::Matrix2Xd &pts_2d,
+                             const Eigen::Matrix3Xd &pts_3d,
+                             const Eigen::Matrix<double, 3, 4> &P)
     {
         if (pts_2d.cols() == 0 || pts_3d.cols() != pts_2d.cols())
         {

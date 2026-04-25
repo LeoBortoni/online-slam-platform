@@ -8,6 +8,7 @@
 
 #include "algo/atlas.h"
 #include "algo/scene_graph/scene_graph.h"
+#include "algo/metrics/reproj_error.h"
 
 namespace algo
 {
@@ -31,12 +32,52 @@ namespace algo
                                    const Descriptors &descriptors,
                                    SceneGraph *graph_ptr)
         {
+            assert(pts2d.cols() == pts3d.cols() && pts2d.cols() == descriptors.cols());
             graph_ptr->AddNode(node);
             std::vector<TrackID> track_ids = RegisterTracks(pts3d, descriptors, graph_ptr);
             for (size_t i = 0; i < track_ids.size(); i++)
             {
                 graph_ptr->LinkObservation(node.Id(), track_ids[i], pts2d.col(i));
             }
+        }
+
+        void LogNodeReprojectionError(const Intrinsics &intrinsics, SceneGraph *graph, FrameID frame_id)
+        {
+            const SceneNode &node = graph->GetNode(frame_id);
+            size_t num_obs = node.observations.size();
+
+            if (num_obs == 0)
+            {
+                std::cout << std::format("Node {} has 0 observations.", frame_id) << std::endl;
+                return;
+            }
+
+            Eigen::Matrix<double, 3, 4> extrinsics;
+            extrinsics.block<3, 3>(0, 0) = node.camera_pose.R;
+            extrinsics.col(3) = node.camera_pose.T;
+            Eigen::Matrix<double, 3, 4> P = intrinsics.K * extrinsics;
+
+            Eigen::Matrix2Xd pts_2d(2, num_obs);
+            Eigen::Matrix3Xd pts_3d(3, num_obs);
+
+            for (size_t i = 0; i < num_obs; ++i)
+            {
+                const FeatureObservation &obs = node.observations[i];
+                const Track &track = graph->GetTrack(obs.track_id);
+
+                pts_2d.col(i) = obs.pt2d;
+                pts_3d.col(i) = track.pt3d;
+            }
+
+            std::optional<ReprojErrorResult> result = ReprojectionError(pts_2d, pts_3d, P);
+            LogSuspiciousPoints(pts_2d, pts_3d, P);
+
+            if (result.has_value())
+            {
+                std::cout << std::format("Node {} Reprojection Error: mean = {:.2f}, std = {:.2f}", frame_id, result->mean, result->std) << std::endl;
+                return;
+            }
+            std::cout << std::format("Failed to compute reprojection error for Node {}.", frame_id) << std::endl;
         }
     }
 
@@ -61,6 +102,7 @@ namespace algo
         }
 
         InsertNodeAndGeometry(first_node_result->node, first_node_result->pts2d, first_node_result->pts3d, first_node_result->descriptors, graph.get());
+        LogNodeReprojectionError(intrinsics, graph.get(), first_node_result->node.Id());
 
         return {};
     }

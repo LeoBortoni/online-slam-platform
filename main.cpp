@@ -44,14 +44,18 @@ int main(int argc, char *argv[])
     algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
     // algo::Camera camera_matrix = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
 
-    // auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
+    auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
     // visualizer::PlotReconstruction(res.value(), intrinsics);
     algo::PoseGuesser pose_guesser;
     algo::Triangulator triangulator;
-    algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator);
+    algo::ConsistenceTriangulationFilter triangulation_filter;
+    algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
     algo::FirstNodeComputer first_node_computer(geometry_initializer);
 
+    std::cout << "Enter" << std::endl;
     algo::VideoReconstructor video_reconstructor(first_node_computer);
+    auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
+    std::cout << "Out" << std::endl;
 
     return 0;
 }

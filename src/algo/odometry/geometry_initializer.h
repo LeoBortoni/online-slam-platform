@@ -22,8 +22,11 @@ namespace algo
             Descriptors descriptors;
         };
 
-        GeometryInitializer(PoseGuesser &pose_guesser, Triangulator &triangulator) : pose_guesser_(pose_guesser),
-                                                                                     triangulator_(triangulator) {};
+        GeometryInitializer(PoseGuesser &pose_guesser,
+                            Triangulator &triangulator,
+                            ConsistenceTriangulationFilter &triangulation_filter) : pose_guesser_(pose_guesser),
+                                                                                    triangulator_(triangulator),
+                                                                                    triangulation_filter_(triangulation_filter) {};
 
         std::optional<Result> EstimateRelativeGeometry(const Intrinsics &intrinsics,
                                                        const FrameData &frame1,
@@ -33,5 +36,6 @@ namespace algo
     private:
         PoseGuesser &pose_guesser_;
         Triangulator &triangulator_;
+        ConsistenceTriangulationFilter &triangulation_filter_;
     };
 }

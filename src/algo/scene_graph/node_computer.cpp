@@ -25,9 +25,7 @@ namespace algo
                     SceneNode(next, std::move(initial_geometry->relative_pose)),
                     std::move(initial_geometry->pts_3d),
                     std::move(initial_geometry->pts2_2d),
-                    std::move(initial_geometry->descriptors)
-
-                };
+                    std::move(initial_geometry->descriptors)};
             }
 
             i++;

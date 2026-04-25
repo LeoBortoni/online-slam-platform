@@ -18,7 +18,7 @@ namespace algo
     {
         if (fd1.id != matches.query_frame || fd2.id != matches.train_frame)
         {
-            std::cout << std::format("[Initializer] Frames match mismatch: fd1.id {} fd1.id {} query_frame.id {} and train_frame.id {}", fd1.id, fd2.id, matches.query_frame, matches.train_frame) << std::endl;
+            std::cout << std::format("[GeometryInitializer] Frames match mismatch: fd1.id {} fd1.id {} query_frame.id {} and train_frame.id {}", fd1.id, fd2.id, matches.query_frame, matches.train_frame) << std::endl;
             return std::nullopt;
         }
 
@@ -27,7 +27,7 @@ namespace algo
 
         if (!guess_result)
         {
-            std::cout << std::format("[Initializer] Failed to guess relative pose between fd1.id {} fd1.id {}", fd1.id, fd2.id) << std::endl;
+            std::cout << std::format("[GeometryInitializer] Failed to guess relative pose between fd1.id {} fd1.id {}", fd1.id, fd2.id) << std::endl;
             return std::nullopt;
         }
 
@@ -42,16 +42,19 @@ namespace algo
 
         if (!pts3d_res)
         {
-            std::cout << std::format("[Initializer] Failed to triangulate pts of fd1.id {} fd1.id {} with number of pts {}", fd1.id, fd2.id, pts1.cols()) << std::endl;
+            std::cout << std::format("[GeometryInitializer] Failed to triangulate pts of fd1.id {} fd1.id {} with number of pts {}", fd1.id, fd2.id, pts1.cols()) << std::endl;
             return std::nullopt;
         }
 
+        std::vector<size_t> inliers = triangulation_filter_.GetFilter(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2, pts3d_res.value());
+        std::cout << std::format("[GeometryInitializer] Passed Triangulation filter: {}/{}", inliers.size(), filtered_pts1.cols()) << std::endl;
+
         return Result{
             .relative_pose = std::move(relative_pose),
-            .pts_3d = std::move(*pts3d_res),
-            .pts1_2d = std::move(filtered_pts1),
-            .pts2_2d = std::move(filtered_pts1),
-            .descriptors = std::move(descriptors) // TODO: Solve this. Using fd2 for now
+            .pts_3d = pts3d_res.value()(Eigen::all, inliers),
+            .pts1_2d = filtered_pts1(Eigen::all, inliers),
+            .pts2_2d = filtered_pts2(Eigen::all, inliers),
+            .descriptors = descriptors(Eigen::all, inliers) // TODO: Solve this. Using fd2 for now
         };
     }
 }
