@@ -7,6 +7,19 @@
 
 namespace algo
 {
+    struct CovisibilityEdge
+    {
+        FrameID target_node;
+        size_t shared_tracks_count;
+    };
+
+    struct FeatureObservation
+    {
+        FrameID frame_id;
+        TrackID track_id;
+        Eigen::Vector2d pt2d;
+    };
+
     class SceneNode
     {
     public:

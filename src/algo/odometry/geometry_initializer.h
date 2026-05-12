@@ -17,9 +17,7 @@ namespace algo
         {
             CameraPose relative_pose;
             Eigen::Matrix3Xd pts_3d;
-            Eigen::Matrix2Xd pts1_2d;
-            Eigen::Matrix2Xd pts2_2d;
-            Descriptors descriptors;
+            std::vector<size_t> inliers_img_features;
         };
 
         GeometryInitializer(PoseGuesser &pose_guesser,

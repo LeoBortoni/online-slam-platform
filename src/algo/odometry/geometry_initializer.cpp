@@ -33,9 +33,9 @@ namespace algo
 
         const CameraPose &relative_pose = guess_result->relative_pose;
         const std::vector<size_t> &inlier_pts2d = guess_result->inliners_pts2d;
+
         Eigen::Matrix2Xd filtered_pts1 = pts1(Eigen::all, inlier_pts2d);
         Eigen::Matrix2Xd filtered_pts2 = pts2(Eigen::all, inlier_pts2d);
-        Descriptors descriptors = fd2.frame_features.descriptors(Eigen::all, inlier_pts2d);
         CameraPose origin{.R = Eigen::Matrix3d::Identity(), .T = Eigen::Vector3d::Zero()};
 
         std::optional<Eigen::Matrix3Xd> pts3d_res = triangulator_.GetPts3D(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2);
@@ -49,12 +49,18 @@ namespace algo
         std::vector<size_t> inliers = triangulation_filter_.GetFilter(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2, pts3d_res.value());
         std::cout << std::format("[GeometryInitializer] Passed Triangulation filter: {}/{}", inliers.size(), filtered_pts1.cols()) << std::endl;
 
+        std::vector<size_t> final_inliers;
+        final_inliers.reserve(inliers.size());
+
+        for (size_t local_idx : inliers)
+        {
+            size_t match_idx = inlier_pts2d[local_idx];
+            final_inliers.push_back(static_cast<size_t>(matches.features_match[match_idx].feature_train_idx));
+        }
+
         return Result{
             .relative_pose = std::move(relative_pose),
             .pts_3d = pts3d_res.value()(Eigen::all, inliers),
-            .pts1_2d = filtered_pts1(Eigen::all, inliers),
-            .pts2_2d = filtered_pts2(Eigen::all, inliers),
-            .descriptors = descriptors(Eigen::all, inliers) // TODO: Solve this. Using fd2 for now
-        };
+            .inliers_img_features = std::move(final_inliers)};
     }
 }

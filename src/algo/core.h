@@ -75,16 +75,4 @@ namespace algo
         Eigen::Vector3d pt3d;
         Descriptor representative_descriptor;
     };
-
-    struct CovisibilityEdge
-    {
-        FrameID target_node;
-        size_t shared_tracks_count;
-    };
-
-    struct FeatureObservation
-    {
-        TrackID track_id;
-        Eigen::Vector2d pt2d;
-    };
 }

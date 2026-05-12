@@ -44,14 +44,14 @@ namespace algo
         atlas_->AddTrack(track);
         return track.id;
     }
-
-    void SceneGraph::LinkObservation(FrameID frame_id, TrackID track_id, const Eigen::Vector2d &pt2d)
+    void SceneGraph::LinkObservationToNode(FrameID node_id, TrackID track_id, const Eigen::Vector2d &pt2d)
     {
         // TODO: Some one in future must pass a new descritor that represents the updated track
         FeatureObservation obs;
         obs.track_id = track_id;
         obs.pt2d = pt2d;
-        atlas_->AddObservation(frame_id, obs);
+        obs.frame_id = node_id;
+        atlas_->AddObservation(node_id, obs);
     }
 
     void SceneGraph::AddCovisibilityEdge(FrameID node_a_id, FrameID node_b_id)

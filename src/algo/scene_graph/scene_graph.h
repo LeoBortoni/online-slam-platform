@@ -15,7 +15,7 @@ namespace algo
 
         void AddNode(const SceneNode &node);
         TrackID RegisterTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
-        void LinkObservation(FrameID frame_id, TrackID track_id, const Eigen::Vector2d &pt2d);
+        void LinkObservationToNode(FrameID node_id, TrackID track_id, const Eigen::Vector2d &pt2d);
         void AddCovisibilityEdge(FrameID node_a, FrameID node_b);
 
         const Track &GetTrack(TrackID id) const;

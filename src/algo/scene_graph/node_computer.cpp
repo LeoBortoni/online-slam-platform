@@ -22,10 +22,9 @@ namespace algo
             if (initial_geometry.has_value())
             {
                 return FirstNodeComputer::Result{
-                    SceneNode(next, std::move(initial_geometry->relative_pose)),
-                    std::move(initial_geometry->pts_3d),
-                    std::move(initial_geometry->pts2_2d),
-                    std::move(initial_geometry->descriptors)};
+                    .node = SceneNode(next, std::move(initial_geometry->relative_pose)),
+                    .pts3d = std::move(initial_geometry->pts_3d),
+                    .inliers_img_features = std::move(initial_geometry->inliers_img_features)};
             }
 
             i++;

@@ -14,6 +14,37 @@ namespace algo
 {
     namespace
     {
+        std::pair<Eigen::Matrix2Xd, Descriptors> FetchImageFeatures(FrameID target_id,
+                                                                    const std::vector<FrameData> &frames_data,
+                                                                    const std::vector<size_t> &inliers_img_features)
+        {
+            auto it = std::find_if(frames_data.begin(), frames_data.end(),
+                                   [target_id](const FrameData &fd)
+                                   { return fd.id == target_id; });
+
+            if (it == frames_data.end())
+            {
+                throw std::runtime_error("[FetchImageFeatures] Target FrameID not found.");
+            }
+
+            const auto &features = it->frame_features;
+            const size_t num_inliers = inliers_img_features.size();
+
+            Eigen::Matrix2Xd pts2d(2, num_inliers);
+            Descriptors descriptors(features.descriptors.rows(), num_inliers);
+
+            for (size_t i = 0; i < num_inliers; ++i)
+            {
+                const size_t idx = inliers_img_features[i];
+
+                pts2d(0, i) = features.feature_pts[idx].x;
+                pts2d(1, i) = features.feature_pts[idx].y;
+                descriptors.col(i) = features.descriptors.col(idx);
+            }
+
+            return {pts2d, descriptors};
+        }
+
         std::vector<TrackID> RegisterTracks(const Eigen::Matrix3Xd &pts3d, const Descriptors &descriptors, SceneGraph *graph_ptr)
         {
             std::vector<TrackID> ids;
@@ -37,7 +68,7 @@ namespace algo
             std::vector<TrackID> track_ids = RegisterTracks(pts3d, descriptors, graph_ptr);
             for (size_t i = 0; i < track_ids.size(); i++)
             {
-                graph_ptr->LinkObservation(node.Id(), track_ids[i], pts2d.col(i));
+                graph_ptr->LinkObservationToNode(node.Id(), track_ids[i], pts2d.col(i));
             }
         }
 
@@ -101,7 +132,9 @@ namespace algo
             return std::unexpected(Error::KImpossibleToInitialize);
         }
 
-        InsertNodeAndGeometry(first_node_result->node, first_node_result->pts2d, first_node_result->pts3d, first_node_result->descriptors, graph.get());
+        FrameID first_node_frame_id = first_node_result->node.Id();
+        auto img_features_pair = FetchImageFeatures(first_node_frame_id, frames_data, first_node_result->inliers_img_features);
+        InsertNodeAndGeometry(first_node_result->node, img_features_pair.first, first_node_result->pts3d, img_features_pair.second, graph.get());
         LogNodeReprojectionError(intrinsics, graph.get(), first_node_result->node.Id());
 
         return {};

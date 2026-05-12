@@ -18,8 +18,7 @@ namespace algo
         {
             SceneNode node;
             Eigen::Matrix3Xd pts3d;
-            Eigen::Matrix2Xd pts2d;
-            Descriptors descriptors;
+            std::vector<size_t> inliers_img_features;
         };
 
         FirstNodeComputer(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
