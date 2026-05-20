@@ -36,6 +36,8 @@ add_library(algo
     scene_graph/scene_node.h
     scene_graph/node_computer.h
     scene_graph/node_computer.cpp
+    scene_graph/graph_sequencer.h
+    scene_graph/graph_sequencer.cpp
     tracker.cpp
     tracker.h
     video_features_matcher.cpp
@@ -44,6 +46,7 @@ add_library(algo
     video_processor.h
     video_reconstructor.cpp
     video_reconstructor.h
+    fetch_image_features.h
     )
 
 # target_include_directories(algo PUBLIC "./")

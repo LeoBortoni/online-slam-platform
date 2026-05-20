@@ -15,6 +15,7 @@ namespace algo
 
         void AddNode(const SceneNode &node);
         TrackID RegisterTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
+        // TODO remove this.
         void LinkObservationToNode(FrameID node_id, const FeatureObservation &obs);
         void AddCovisibilityEdge(FrameID node_a, FrameID node_b);
 
@@ -25,4 +26,15 @@ namespace algo
     private:
         std::unique_ptr<Atlas> atlas_;
     };
+
+    std::vector<TrackID> RegisterTracks(const Eigen::Matrix3Xd &pts3d, const Descriptors &descriptors, SceneGraph *graph_ptr);
+
+    void InsertNodeAndGeometry(const SceneNode &node,
+                               const Eigen::Matrix2Xd &pts2d,
+                               const Eigen::Matrix3Xd &pts3d,
+                               const Descriptors &descriptors,
+                               const std::vector<size_t> &features_idx,
+                               SceneGraph *graph_ptr);
+
+    void LogNodeReprojectionError(const Intrinsics &intrinsics, SceneGraph *graph, FrameID frame_id);
 }

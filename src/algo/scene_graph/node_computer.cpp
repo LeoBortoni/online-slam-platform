@@ -1,3 +1,5 @@
+#include <fmt/format.h>
+
 #include <algo/scene_graph/node_computer.h>
 #include <algo/scene_graph/scene_node.h>
 
