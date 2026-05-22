@@ -30,6 +30,7 @@ add_library(algo
     odometry/pose_guesser.cpp
     odometry/pose_guesser.h
     odometry/triangulator.h
+    odometry/pnp.h
     points_from_matches.h
     scene_graph/scene_graph.h
     scene_graph/scene_graph.cpp

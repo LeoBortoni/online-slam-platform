@@ -61,15 +61,8 @@ namespace algo
 
             graph->AddNode(node_2_result->node);
 
-            for (const auto &[track_id, feature_idx] : node_2_result->tracked_inliers)
+            for (const auto &obs : node_2_result->tracked_observations)
             {
-                FeatureObservation obs;
-                obs.frame_id = node_2_result->node.Id();
-                obs.track_id = track_id;
-                obs.frame_feature_idx = feature_idx;
-                obs.pt2d = Eigen::Vector2d(fd_2.frame_features.feature_pts[feature_idx].x,
-                                           fd_2.frame_features.feature_pts[feature_idx].y);
-
                 graph->LinkObservationToNode(node_2_result->node.Id(), obs);
             }
 

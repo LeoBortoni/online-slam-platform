@@ -6,6 +6,7 @@
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
 #include "algo/odometry/geometry_initializer.h"
+#include "algo/odometry/pnp.h"
 
 namespace algo
 {
@@ -32,28 +33,53 @@ namespace algo
     class NodeSequenceComputer
     {
     public:
-        struct SequenceResult
+        struct Result
         {
             SceneNode node;
-            std::vector<std::pair<TrackID, size_t>> tracked_inliers;
-            std::vector<size_t> features_indexes;
+            std::vector<FeatureObservation> tracked_observations;
+            std::vector<FeatureIdx> features_indexes;
             Eigen::Matrix3Xd pts3d;
         };
-        NodeSequenceComputer(const Intrinsics &intrinsics,
-                             //  const PnPSolver &pnp_solver,
-                             const Triangulator &triangulator,
-                             const ConsistenceTriangulationFilter &triangulation_filter) : intrinsics_(intrinsics), triangulator_(triangulator), triangulation_filter_(triangulation_filter) {};
 
-        std::optional<SequenceResult> Next(const SceneNode &node1,
-                                           const ImageFeatures &img_features1,
-                                           const ImageFeatures &img_features2,
-                                           const FrameMatch &match,
-                                           const std::vector<Track> &node_1_tracks) { return std::nullopt; }
+        NodeSequenceComputer(const Intrinsics &intrinsics,
+                             PnPSolver &pnp_solver,
+                             Triangulator &triangulator,
+                             ConsistenceTriangulationFilter &triangulation_filter);
+
+        std::optional<Result> Next(const SceneNode &node1,
+                                   const ImageFeatures &img_features1,
+                                   const ImageFeatures &img_features2,
+                                   const FrameMatch &match,
+                                   const std::vector<Track> &node_1_tracks) const;
+
+    private:
+        struct CameraPoseResult
+        {
+            CameraPose pose;
+            std::vector<size_t> inliers;
+        };
+
+        std::optional<CameraPoseResult> ComputeCameraPose(
+            const Eigen::Matrix2Xd &known_pts2d,
+            const Eigen::Matrix3Xd &known_pts3d) const;
+
+        struct TriangulationResult
+        {
+            std::vector<FeatureIdx> features_2_idxs;
+            Eigen::Matrix3Xd new_pts3d;
+        };
+
+        TriangulationResult TriangulateNewFeatures(
+            const SceneNode &node1,
+            const SceneNode &new_node,
+            const ImageFeatures &img_features1,
+            const ImageFeatures &img_features2,
+            const std::vector<FeatureMatch> &unknown_matches) const;
 
     private:
         const Intrinsics intrinsics_;
-        // PnPSolver pnp_solver_;
-        const Triangulator &triangulator_;
-        const ConsistenceTriangulationFilter &triangulation_filter_;
+        PnPSolver &pnp_solver_;
+        Triangulator &triangulator_;
+        ConsistenceTriangulationFilter &triangulation_filter_;
     };
 }
