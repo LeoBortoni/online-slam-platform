@@ -35,8 +35,10 @@ add_library(algo
     scene_graph/scene_graph.h
     scene_graph/scene_graph.cpp
     scene_graph/scene_node.h
-    scene_graph/node_computer.h
-    scene_graph/node_computer.cpp
+    scene_graph/first_node_computer.h
+    scene_graph/first_node_computer.cpp
+    scene_graph/node_sequence_computer.h
+    scene_graph/node_sequence_computer.cpp
     scene_graph/graph_sequencer.h
     scene_graph/graph_sequencer.cpp
     tracker.cpp

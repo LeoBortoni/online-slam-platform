@@ -10,26 +10,6 @@
 
 namespace algo
 {
-    class FirstNodeComputer
-    {
-    public:
-        struct Result
-        {
-            SceneNode node;
-            Eigen::Matrix3Xd pts3d;
-            std::vector<size_t> inliers_img_features;
-        };
-
-        FirstNodeComputer(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
-
-        std::optional<Result> ComputeNode(const Intrinsics &intrinsics,
-                                          const std::vector<FrameData> &frames_data,
-                                          const std::vector<FrameMatch> &descriptor_matches);
-
-    private:
-        GeometryInitializer &geometry_initializer_;
-    };
-
     class NodeSequenceComputer
     {
     public:
@@ -66,10 +46,10 @@ namespace algo
         struct TriangulationResult
         {
             std::vector<FeatureIdx> features_2_idxs;
-            Eigen::Matrix3Xd new_pts3d;
+            Eigen::Matrix3Xd novel_pts3d;
         };
 
-        TriangulationResult TriangulateNewFeatures(
+        TriangulationResult TriangulateNovelFeatures(
             const SceneNode &node1,
             const SceneNode &new_node,
             const ImageFeatures &img_features1,

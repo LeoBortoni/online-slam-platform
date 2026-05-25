@@ -4,9 +4,9 @@
 #include <iostream>
 #include <utility>
 
-#include <algo/scene_graph/node_computer.h>
-#include <algo/scene_graph/scene_node.h>
-#include <algo/points_from_matches.h>
+#include "algo/scene_graph/scene_node.h"
+#include "algo/scene_graph/node_sequence_computer.h"
+#include "algo/points_from_matches.h"
 
 namespace algo
 {
@@ -47,7 +47,7 @@ namespace algo
 
             for (const FeatureMatch &m : matches)
             {
-                std::vector<FeatureObservation>::const_iterator it = std::ranges::find(node.observations, m.feature_query_idx, &FeatureObservation::frame_feature_idx);
+                auto it = std::ranges::find(node.observations, m.feature_query_idx, &FeatureObservation::frame_feature_idx);
 
                 if (it != node.observations.end())
                 {
@@ -107,38 +107,6 @@ namespace algo
         }
     }
 
-    std::optional<FirstNodeComputer::Result> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
-                                                                            const std::vector<FrameData> &frames_data,
-                                                                            const std::vector<FrameMatch> &frames_match)
-    {
-        size_t i = 0;
-        do
-        {
-            FrameID curr = frames_data[i].id;
-            FrameID next = frames_data[i + 1].id;
-            FrameMatch match = frames_match[i];
-
-            if (match.query_frame != curr || match.train_frame != next)
-            {
-                std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.query_frame, match.train_frame) << std::endl;
-            }
-
-            std::optional<GeometryInitializer::Result> initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, frames_data[i], frames_data[i + 1], frames_match[i]);
-
-            if (initial_geometry.has_value())
-            {
-                return FirstNodeComputer::Result{
-                    .node = SceneNode(next, std::move(initial_geometry->relative_pose)),
-                    .pts3d = std::move(initial_geometry->pts_3d),
-                    .inliers_img_features = std::move(initial_geometry->inliers_img_features)};
-            }
-
-            i++;
-        } while (i < frames_data.size());
-
-        return std::nullopt;
-    }
-
     NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
                                                PnPSolver &pnp_solver,
                                                Triangulator &triangulator,
@@ -171,7 +139,7 @@ namespace algo
         return CameraPoseResult{std::move(new_pose), std::move(pnp_result->inliers)};
     }
 
-    NodeSequenceComputer::TriangulationResult NodeSequenceComputer::TriangulateNewFeatures(
+    NodeSequenceComputer::TriangulationResult NodeSequenceComputer::TriangulateNovelFeatures(
         const SceneNode &node1,
         const SceneNode &new_node,
         const ImageFeatures &img_features1,
@@ -183,27 +151,23 @@ namespace algo
             return TriangulationResult{std::vector<FeatureIdx>(), Eigen::Matrix3Xd(3, 0)};
         }
 
-        MatchedCoordinates tri_pts = Points2DFromMatches(img_features1.feature_pts, img_features2.feature_pts, unknown_matches);
+        MatchedCoordinates unknown_pts = Points2DFromMatches(img_features1.feature_pts, img_features2.feature_pts, unknown_matches);
 
-        std::vector<FeatureIdx> unknown_train_indices;
-        unknown_train_indices.reserve(unknown_matches.size());
+        std::optional<Eigen::Matrix3Xd> novel_pts3d = triangulator_.GetPts3D(
+            intrinsics_, node1.camera_pose, new_node.camera_pose, unknown_pts.query_pts, unknown_pts.train_pts);
 
-        for (const FeatureMatch &match : unknown_matches)
-        {
-            unknown_train_indices.push_back(static_cast<FeatureIdx>(match.feature_train_idx));
-        }
-
-        std::optional<Eigen::Matrix3Xd> pts3d_res = triangulator_.GetPts3D(
-            intrinsics_, node1.camera_pose, new_node.camera_pose, tri_pts.query_pts, tri_pts.train_pts);
-
-        if (!pts3d_res)
+        if (!novel_pts3d)
         {
             return TriangulationResult{std::vector<FeatureIdx>(), Eigen::Matrix3Xd(3, 0)};
         }
 
         std::vector<size_t> tri_inliers = triangulation_filter_.GetFilter(
-            intrinsics_, node1.camera_pose, new_node.camera_pose, tri_pts.query_pts, tri_pts.train_pts, pts3d_res.value());
+            intrinsics_, node1.camera_pose, new_node.camera_pose, unknown_pts.query_pts, unknown_pts.train_pts, novel_pts3d.value());
 
+        std::vector<FeatureIdx> unknown_train_indices;
+        unknown_train_indices.reserve(unknown_matches.size());
+        std::ranges::transform(unknown_matches, std::back_inserter(unknown_train_indices), [](const FeatureMatch &match)
+                               { return static_cast<FeatureIdx>(match.feature_train_idx); });
         std::vector<FeatureIdx> final_new_train_indices;
         final_new_train_indices.reserve(tri_inliers.size());
 
@@ -214,7 +178,7 @@ namespace algo
 
         return TriangulationResult{
             std::move(final_new_train_indices),
-            pts3d_res.value()(Eigen::all, tri_inliers)};
+            novel_pts3d.value()(Eigen::all, tri_inliers)};
     }
 
     std::optional<NodeSequenceComputer::Result> NodeSequenceComputer::Next(
@@ -235,18 +199,18 @@ namespace algo
             return std::nullopt;
         }
 
-        SceneNode new_node(match.train_frame, pose_result->pose);
+        SceneNode node2(match.train_frame, pose_result->pose);
 
         std::vector<FeatureObservation> obs = BuildObservations(
-            new_node.Id(), pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);
+            node2.Id(), pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);
 
-        const auto &[features_2_idxs, new_pts3d] = TriangulateNewFeatures(
-            node1, new_node, img_features1, img_features2, unknown_matches.matches);
+        const auto &[features_2_idxs, novel_pts3d] = TriangulateNovelFeatures(
+            node1, node2, img_features1, img_features2, unknown_matches.matches);
 
         return Result{
-            std::move(new_node),
+            std::move(node2),
             std::move(obs),
             std::move(features_2_idxs),
-            std::move(new_pts3d)};
+            std::move(novel_pts3d)};
     }
 }

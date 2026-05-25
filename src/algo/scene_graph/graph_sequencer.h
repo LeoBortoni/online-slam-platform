@@ -3,7 +3,7 @@
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
-#include "algo/scene_graph/node_computer.h"
+#include "algo/scene_graph/node_sequence_computer.h"
 
 namespace algo
 {

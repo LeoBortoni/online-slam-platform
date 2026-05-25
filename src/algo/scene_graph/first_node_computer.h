@@ -1,0 +1,29 @@
+#pragma once
+
+#include <optional>
+
+#include "algo/core.h"
+#include "algo/odometry/geometry_initializer.h"
+
+namespace algo
+{
+    class FirstNodeComputer
+    {
+    public:
+        struct Result
+        {
+            SceneNode node;
+            Eigen::Matrix3Xd pts3d;
+            std::vector<size_t> inliers_img_features;
+        };
+
+        FirstNodeComputer(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
+
+        std::optional<Result> ComputeNode(const Intrinsics &intrinsics,
+                                          const std::vector<FrameData> &frames_data,
+                                          const std::vector<FrameMatch> &descriptor_matches);
+
+    private:
+        GeometryInitializer &geometry_initializer_;
+    };
+}

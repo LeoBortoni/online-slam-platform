@@ -14,6 +14,7 @@ namespace algo
         SceneGraph(std::unique_ptr<Atlas> atlas) : atlas_(std::move(atlas)) {}
 
         void AddNode(const SceneNode &node);
+        // TODO graph shall not create tracks. Other entity that also holds the same atlas.
         TrackID RegisterTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
         // TODO remove this.
         void LinkObservationToNode(FrameID node_id, const FeatureObservation &obs);
