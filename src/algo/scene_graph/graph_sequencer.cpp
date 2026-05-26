@@ -51,13 +51,13 @@ namespace algo
                 return SequenceResult{it, false};
             }
 
-            auto &node2 = node_2_result->node;
-            auto &feature_idxs2 = node_2_result->features_indexes;
-            auto &novel_pts3d = node_2_result->pts3d;
+            SceneNode &node2 = node_2_result->node;
+            std::vector<FeatureIdx> &feature_idxs2 = node_2_result->features_indexes;
+            Eigen::Matrix3Xd &novel_pts3d = node_2_result->pts3d;
 
-            if (node_2_result->pts3d.cols() > 0)
+            if (novel_pts3d.cols() > 0)
             {
-                const auto &[pts2d, descriptors] = FetchImageFeatures(fd_2.id, frames_data, feature_idxs2).value();
+                const auto [pts2d, descriptors] = FetchImageFeatures(fd_2.id, frames_data, feature_idxs2).value();
 
                 std::vector<TrackID> track_ids = track_repo_.RegisterTracks(novel_pts3d, descriptors);
                 for (size_t i = 0; i < track_ids.size(); i++)
@@ -72,7 +72,7 @@ namespace algo
             }
 
             graph->AddNode(node2);
-            graph->AddCovisibilityEdge(node_1.Id(), node_2_result->node.Id());
+            graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
 
             LogNodeReprojectionError(intrinsics_, node2, &track_repo_);
         }
