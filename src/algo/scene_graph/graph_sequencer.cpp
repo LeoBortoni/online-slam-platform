@@ -55,8 +55,6 @@ namespace algo
             auto &feature_idxs2 = node_2_result->features_indexes;
             auto &novel_pts3d = node_2_result->pts3d;
 
-            graph->AddNode(node2);
-
             if (node_2_result->pts3d.cols() > 0)
             {
                 const auto &[pts2d, descriptors] = FetchImageFeatures(fd_2.id, frames_data, feature_idxs2).value();
@@ -73,6 +71,7 @@ namespace algo
                 }
             }
 
+            graph->AddNode(node2);
             graph->AddCovisibilityEdge(node_1.Id(), node_2_result->node.Id());
 
             LogNodeReprojectionError(intrinsics_, node2, &track_repo_);

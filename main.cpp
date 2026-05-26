@@ -34,7 +34,7 @@ int main(int argc, char *argv[])
 
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);
-    algo::VideoProcessor video_processor(frame_processor, 2);
+    algo::VideoProcessor video_processor(frame_processor, 5);
     algo::FeaturesMatcher features_matcher;
     algo::VideoFeaturesMatcher video_features_matcher(features_matcher);
 
