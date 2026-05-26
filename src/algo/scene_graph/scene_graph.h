@@ -21,8 +21,10 @@ namespace algo
         void AddCovisibilityEdge(FrameID node_a, FrameID node_b);
 
         const Track &GetTrack(TrackID id) const;
+        std::span<const Track *const> GetAllTracks() const;
 
         const SceneNode &GetNode(FrameID id) const;
+        std::span<const SceneNode *const> GetAllNodes() const;
 
     private:
         std::unique_ptr<Atlas> atlas_;

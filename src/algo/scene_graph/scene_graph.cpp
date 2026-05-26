@@ -69,9 +69,19 @@ namespace algo
         return atlas_->GetTrack(id);
     }
 
+    std::span<const Track *const> SceneGraph::GetAllTracks() const
+    {
+        return atlas_->GetAllTracks();
+    }
+
     const SceneNode &SceneGraph::GetNode(FrameID id) const
     {
         return atlas_->GetNode(id);
+    }
+
+    std::span<const SceneNode *const> SceneGraph::GetAllNodes() const
+    {
+        return atlas_->GetAllNodes();
     }
 
     std::vector<TrackID> RegisterTracks(const Eigen::Matrix3Xd &pts3d, const Descriptors &descriptors, SceneGraph *graph_ptr)

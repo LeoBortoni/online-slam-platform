@@ -11,6 +11,7 @@
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/metrics/reproj_error.h"
 #include "algo/fetch_image_features.h"
+#include "algo/scene_graph/graph_sequencer.h"
 
 namespace algo
 {
@@ -50,7 +51,24 @@ namespace algo
             return std::move(graph);
         }
 
-        return {};
-    }
+        std::span<const FrameMatch> remaining_matches(second_match_it, frames_match.end());
 
+        GraphSequencer::SequenceResult sequence_result = graph_sequencer_.BuildGraphSequence(
+            remaining_matches,
+            frames_data,
+            graph.get());
+
+        if (!sequence_result.completed)
+        {
+            size_t abort_index = static_cast<size_t>(std::distance(remaining_matches.begin(), sequence_result.stopped_it));
+            FrameID failed_query_id = sequence_result.stopped_it->query_frame;
+            FrameID failed_train_id = sequence_result.stopped_it->train_frame;
+
+            std::cout << fmt::format("[VideoReconstructor] Warning: Graph sequence aborted prematurely at remaining match index {} (Query Frame: {}, Train Frame: {}).",
+                                     abort_index, failed_query_id, failed_train_id)
+                      << std::endl;
+        }
+
+        return std::move(graph);
+    }
 }

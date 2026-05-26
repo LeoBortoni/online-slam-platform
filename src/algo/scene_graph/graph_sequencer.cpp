@@ -1,20 +1,14 @@
 #include "algo/scene_graph/graph_sequencer.h"
 
-#include <ranges>
-#include <algorithm>
+#include <cassert>
 
-#include <fmt/format.h>
-
-#include <algo/scene_graph/scene_graph.h>
-#include <algo/core.h>
-#include <algo/fetch_image_features.h>
+#include "algo/fetch_image_features.h"
 
 namespace algo
 {
-
     namespace
     {
-        std::pair<size_t, size_t> FrameDataIndicesFromMatch(const FrameMatch &match, std::span<const FrameData> fds)
+        std::pair<FrameID, FrameID> FrameDataIndicesFromMatch(const FrameMatch &match, std::span<const FrameData> fds)
         {
             auto it1 = std::ranges::find(fds, match.query_frame, &FrameData::id);
             assert(it1 != fds.end());
@@ -25,29 +19,25 @@ namespace algo
     }
 
     GraphSequencer::SequenceResult GraphSequencer::BuildGraphSequence(
-        std::vector<FrameMatch>::const_iterator match_begin,
-        std::vector<FrameMatch>::const_iterator match_end,
+        std::span<const FrameMatch> matches,
         std::span<const FrameData> frames_data,
         SceneGraph *graph)
     {
-        for (auto it = match_begin; it != match_end; ++it)
+        for (std::span<const FrameMatch>::iterator it = matches.begin(); it != matches.end(); ++it)
         {
-            const auto &match = *it;
-            auto [frame_idx1, frame_idx2] = FrameDataIndicesFromMatch(match, frames_data);
+            const FrameMatch &match = *it;
+            std::pair<FrameID, FrameID> indices = FrameDataIndicesFromMatch(match, frames_data);
 
-            const auto &fd_1 = frames_data[frame_idx1];
-            const auto &fd_2 = frames_data[frame_idx2];
-            const auto &node_1 = graph->GetNode(fd_1.id);
+            const FrameData &fd_1 = frames_data[indices.first];
+            const FrameData &fd_2 = frames_data[indices.second];
+            const SceneNode &node_1 = graph->GetNode(fd_1.id);
 
-            auto node_1_tracks = std::vector<Track>();
+            std::vector<Track> node_1_tracks;
             node_1_tracks.reserve(node_1.observations.size());
+            std::ranges::transform(node_1.observations, std::back_inserter(node_1_tracks), [&graph](const FeatureObservation &obs)
+                                   { return graph->GetTrack(obs.track_id); });
 
-            for (const auto &obs : node_1.observations)
-            {
-                node_1_tracks.push_back(graph->GetTrack(obs.track_id));
-            }
-
-            auto node_2_result = node_sequence_computer_.Next(
+            std::optional<NodeSequenceComputer::Result> node_2_result = node_sequence_computer_.Next(
                 node_1,
                 fd_1.frame_features,
                 fd_2.frame_features,
@@ -61,22 +51,22 @@ namespace algo
 
             graph->AddNode(node_2_result->node);
 
-            for (const auto &obs : node_2_result->tracked_observations)
+            for (const FeatureObservation &obs : node_2_result->tracked_observations)
             {
                 graph->LinkObservationToNode(node_2_result->node.Id(), obs);
             }
 
             if (node_2_result->pts3d.cols() > 0)
             {
-                auto opt_img_features = FetchImageFeatures(fd_2.id, frames_data, node_2_result->features_indexes);
+                std::optional<ImgPointsAndDescriptors> opt_img_features = FetchImageFeatures(fd_2.id, frames_data, node_2_result->features_indexes);
                 assert(opt_img_features.has_value());
-                auto img_features = opt_img_features.value();
+                auto &[pts2d, descriptors] = opt_img_features.value();
 
                 InsertNodeAndGeometry(
                     node_2_result->node,
-                    img_features.pts2d,
+                    pts2d,
                     node_2_result->pts3d,
-                    img_features.descriptors,
+                    descriptors,
                     node_2_result->features_indexes,
                     graph);
             }
@@ -86,6 +76,6 @@ namespace algo
             LogNodeReprojectionError(intrinsics_, graph, node_2_result->node.Id());
         }
 
-        return SequenceResult{match_end, true};
+        return SequenceResult{matches.end(), true};
     }
 }

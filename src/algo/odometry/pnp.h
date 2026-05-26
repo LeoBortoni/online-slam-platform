@@ -42,8 +42,9 @@ namespace algo
             std::vector<int> cv_inliers;
             cv::Mat rvec, tvec;
 
+            // Assuming a 50% rate of outliers, the ransac number of iterations is 72 for 99%.
             bool success = cv::solvePnPRansac(pts3d_cv, pts2d_cv, K, cv::noArray(),
-                                              rvec, tvec, false, 2000, 2.0f, 0.99, cv_inliers);
+                                              rvec, tvec, false, 100, 3.0f, 0.99, cv_inliers);
 
             if (!success || cv_inliers.size() < 6)
             {

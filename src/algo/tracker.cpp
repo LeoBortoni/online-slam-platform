@@ -363,7 +363,7 @@ namespace algo
                            .new_tracks = std::move(new_tracks)};
 
             ReprojErrorResult error = ComputeChainLinkError(link, intrinsics, *frame_map.at(link.train_frame));
-            std::cout << std::format("Reprojection Error: {:.2f} px (std: {:.2f} px)", error.mean, error.std) << std::endl;
+            std::cout << std::format("Reprojection Error [{}]: {:.2f} px (std: {:.2f} px)", link.train_frame, error.mean, error.std) << std::endl;
 
             recon_map.AddChainLink(link);
         }
@@ -413,6 +413,6 @@ namespace algo
         std::cout << initial_link.train_pose.T << std::endl;
         std::cout << initial_link.train_pose.R << std::endl;
 
-        return std::unexpected{TrackerError::kTooFewDescriptors};
+        return ReconstructScene(intrinsics, initial_link, frame_data_map, std::span(valid_matches).subspan(idx));
     }
 }

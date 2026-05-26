@@ -14,7 +14,9 @@
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
 #include "visualizer/cloud_visualizer.h"
+#include "visualizer/cloud_visualizer_2.h"
 #include "visualizer/video_matches.h"
+#include "algo/scene_graph/graph_sequencer.h"
 
 std::filesystem::path GetExePath()
 {
@@ -32,7 +34,7 @@ int main(int argc, char *argv[])
 
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);
-    algo::VideoProcessor video_processor(frame_processor, 5);
+    algo::VideoProcessor video_processor(frame_processor, 2);
     algo::FeaturesMatcher features_matcher;
     algo::VideoFeaturesMatcher video_features_matcher(features_matcher);
 
@@ -42,20 +44,25 @@ int main(int argc, char *argv[])
     // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 30);
 
     algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
-    // algo::Camera camera_matrix = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
+    // algo::Intrinsics intrinsics = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
 
     auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
-    // visualizer::PlotReconstruction(res.value(), intrinsics);
+    visualizer::PlotReconstruction(res.value(), intrinsics);
     algo::PoseGuesser pose_guesser;
     algo::Triangulator triangulator;
     algo::ConsistenceTriangulationFilter triangulation_filter;
     algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
     algo::FirstNodeComputer first_node_computer(geometry_initializer);
+    algo::PnPSolver pnp_solver;
+    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer);
 
-    std::cout << "Enter" << std::endl;
-    algo::VideoReconstructor video_reconstructor(first_node_computer);
+    std::cout
+        << "Enter" << std::endl;
+    algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer);
     auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
     std::cout << "Out" << std::endl;
+    visualizer::PlotReconstruction2(res2.value().get(), intrinsics);
 
     return 0;
 }

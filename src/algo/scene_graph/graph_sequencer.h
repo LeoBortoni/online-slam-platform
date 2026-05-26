@@ -12,7 +12,7 @@ namespace algo
     public:
         struct SequenceResult
         {
-            std::vector<FrameMatch>::const_iterator stopped_it;
+            std::span<const FrameMatch>::iterator stopped_it;
             bool completed;
         };
 
@@ -20,14 +20,12 @@ namespace algo
             : node_sequence_computer_(node_sequence_computer),
               intrinsics_(intrinsics) {}
 
-        SequenceResult BuildGraphSequence(
-            std::vector<FrameMatch>::const_iterator match_begin,
-            std::vector<FrameMatch>::const_iterator match_end,
-            std::span<const FrameData> frames_data,
-            SceneGraph *graph);
+        SequenceResult BuildGraphSequence(std::span<const FrameMatch> matches,
+                                          std::span<const FrameData> frames_data,
+                                          SceneGraph *graph);
 
     private:
         NodeSequenceComputer &node_sequence_computer_;
-        const Intrinsics &intrinsics_;
+        const Intrinsics intrinsics_;
     };
 }

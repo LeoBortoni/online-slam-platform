@@ -23,7 +23,7 @@ namespace algo
     class ConsistenceTriangulationFilter
     {
     public:
-        ConsistenceTriangulationFilter(double max_reproj_err = 4.0,
+        ConsistenceTriangulationFilter(double max_reproj_err = 3.0,
                                        double min_depth = 0.05) : max_reproj_err_(max_reproj_err), min_depth_(min_depth) {}
 
         std::vector<size_t> GetFilter(const Intrinsics &intrinsics,
