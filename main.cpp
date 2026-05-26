@@ -55,14 +55,17 @@ int main(int argc, char *argv[])
     algo::FirstNodeComputer first_node_computer(geometry_initializer);
     algo::PnPSolver pnp_solver;
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter);
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer);
+    std::unique_ptr<algo::Atlas> atlas_ptr = std::make_unique<algo::Atlas>();
+    algo::TrackRepository track_repo(atlas_ptr.get());
+    algo::SceneGraphFactory graph_factory(atlas_ptr.get());
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
 
     std::cout
         << "Enter" << std::endl;
-    algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer);
+    algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
     auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
     std::cout << "Out" << std::endl;
-    visualizer::PlotReconstruction2(res2.value().get(), intrinsics);
+    visualizer::PlotReconstruction2(res2.value().get(), &track_repo, intrinsics);
 
     return 0;
 }

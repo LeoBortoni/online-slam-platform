@@ -1,8 +1,10 @@
 #include "algo/scene_graph/graph_sequencer.h"
 
 #include <cassert>
+#include <ranges>
 
 #include "algo/fetch_image_features.h"
+#include "algo/log_node_error.h"
 
 namespace algo
 {
@@ -33,9 +35,9 @@ namespace algo
             const SceneNode &node_1 = graph->GetNode(fd_1.id);
 
             std::vector<Track> node_1_tracks;
-            node_1_tracks.reserve(node_1.observations.size());
-            std::ranges::transform(node_1.observations, std::back_inserter(node_1_tracks), [&graph](const FeatureObservation &obs)
-                                   { return graph->GetTrack(obs.track_id); });
+            node_1_tracks.reserve(node_1.GetObservations().size());
+            std::ranges::transform(node_1.GetObservations(), std::back_inserter(node_1_tracks), [this](const FeatureObservation &obs)
+                                   { return this->track_repo_.GetTrack(obs.track_id); });
 
             std::optional<NodeSequenceComputer::Result> node_2_result = node_sequence_computer_.Next(
                 node_1,
@@ -49,31 +51,31 @@ namespace algo
                 return SequenceResult{it, false};
             }
 
-            graph->AddNode(node_2_result->node);
+            auto &node2 = node_2_result->node;
+            auto &feature_idxs2 = node_2_result->features_indexes;
+            auto &novel_pts3d = node_2_result->pts3d;
 
-            for (const FeatureObservation &obs : node_2_result->tracked_observations)
-            {
-                graph->LinkObservationToNode(node_2_result->node.Id(), obs);
-            }
+            graph->AddNode(node2);
 
             if (node_2_result->pts3d.cols() > 0)
             {
-                std::optional<ImgPointsAndDescriptors> opt_img_features = FetchImageFeatures(fd_2.id, frames_data, node_2_result->features_indexes);
-                assert(opt_img_features.has_value());
-                auto &[pts2d, descriptors] = opt_img_features.value();
+                const auto &[pts2d, descriptors] = FetchImageFeatures(fd_2.id, frames_data, feature_idxs2).value();
 
-                InsertNodeAndGeometry(
-                    node_2_result->node,
-                    pts2d,
-                    node_2_result->pts3d,
-                    descriptors,
-                    node_2_result->features_indexes,
-                    graph);
+                std::vector<TrackID> track_ids = track_repo_.RegisterTracks(novel_pts3d, descriptors);
+                for (size_t i = 0; i < track_ids.size(); i++)
+                {
+                    FeatureObservation obs;
+                    obs.track_id = track_ids[i];
+                    obs.pt2d = pts2d.col(i);
+                    obs.frame_id = node2.Id();
+                    obs.frame_feature_idx = feature_idxs2[i];
+                    node2.AddObservation(obs);
+                }
             }
 
             graph->AddCovisibilityEdge(node_1.Id(), node_2_result->node.Id());
 
-            LogNodeReprojectionError(intrinsics_, graph, node_2_result->node.Id());
+            LogNodeReprojectionError(intrinsics_, node2, &track_repo_);
         }
 
         return SequenceResult{matches.end(), true};

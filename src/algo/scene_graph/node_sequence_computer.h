@@ -16,7 +16,6 @@ namespace algo
         struct Result
         {
             SceneNode node;
-            std::vector<FeatureObservation> tracked_observations;
             std::vector<FeatureIdx> features_indexes;
             Eigen::Matrix3Xd pts3d;
         };
@@ -50,8 +49,8 @@ namespace algo
         };
 
         TriangulationResult TriangulateNovelFeatures(
-            const SceneNode &node1,
-            const SceneNode &new_node,
+            const CameraPose &node1,
+            const CameraPose &node2,
             const ImageFeatures &img_features1,
             const ImageFeatures &img_features2,
             const std::vector<FeatureMatch> &unknown_matches) const;

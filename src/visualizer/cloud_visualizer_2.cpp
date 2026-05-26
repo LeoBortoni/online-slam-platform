@@ -12,10 +12,11 @@
 
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
+#include "algo/track/track_repository.h"
 
 namespace visualizer
 {
-    void PlotReconstruction2(algo::SceneGraph *graph, const algo::Intrinsics &intrinsics)
+    void PlotReconstruction2(const algo::SceneGraph *graph, const algo::TrackRepository *repo, const algo::Intrinsics &intrinsics)
     {
         rerun::RecordingStream rec("SfM_Reconstruction");
 
@@ -29,9 +30,9 @@ namespace visualizer
         rec.log("reconstruction", rerun::ViewCoordinates::RDF);
 
         std::vector<rerun::Position3D> point_cloud;
-        point_cloud.reserve(graph->GetAllTracks().size());
+        point_cloud.reserve(repo->GetAllTracks().size());
 
-        for (const algo::Track *const track_ptr : graph->GetAllTracks())
+        for (const algo::Track *const track_ptr : repo->GetAllTracks())
         {
             point_cloud.push_back({static_cast<float>(track_ptr->pt3d.x()),
                                    static_cast<float>(track_ptr->pt3d.y()),

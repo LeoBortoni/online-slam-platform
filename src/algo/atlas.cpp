@@ -26,11 +26,6 @@ namespace algo
         }
     }
 
-    void Atlas::AddObservation(FrameID frame_id, const FeatureObservation &obs)
-    {
-        nodes_.at(frame_id).observations.push_back(obs);
-    }
-
     const Track &Atlas::GetTrack(TrackID id) const
     {
         return tracks_.at(id);
