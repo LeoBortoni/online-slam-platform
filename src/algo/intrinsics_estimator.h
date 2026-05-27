@@ -1,7 +1,5 @@
 #pragma once
 
-#include "contracts/i_intrinsics_estimator.h"
-
 #include <string>
 #include <expected>
 
@@ -9,19 +7,29 @@
 
 namespace algo
 {
-    class DefaultIntrinsics : public IIntrinsicsEstimator
+    class DefaultIntrinsics
     {
     public:
+        enum class Error
+        {
+            kNotOpenFile
+        };
+
         DefaultIntrinsics(std::string video_filepath) : video_filepath_(std::move(video_filepath)) {}
-        std::expected<Intrinsics, Error> GetIntrinsics() override;
+        std::expected<Intrinsics, Error> GetIntrinsics();
 
     private:
         std::string video_filepath_;
     };
 
-    class IntrinsicsEstimator : IIntrinsicsEstimator
+    class IntrinsicsEstimator
     {
     public:
+        enum class Error
+        {
+            kNotOpenFile
+        };
+
         IntrinsicsEstimator(std::string video_filepath,
                             double fx,
                             double fy,
@@ -31,7 +39,9 @@ namespace algo
                                          fy_(fy),
                                          cx_(cx),
                                          cy_(cy) {}
-        std::expected<Intrinsics, Error> GetIntrinsics() override;
+        std::expected<Intrinsics, Error> GetIntrinsics();
+
+        static std::expected<Intrinsics, Error> FromJsonFile(const std::string &filepath);
 
     private:
         std::string video_filepath_;

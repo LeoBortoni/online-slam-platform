@@ -5,13 +5,13 @@ find_package(OpenCV CONFIG REQUIRED)
 find_package(fmt REQUIRED)
 find_package(rerun_sdk CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED)
+find_package(nlohmann_json REQUIRED)
 
 add_library(algo 
     atlas.h
     atlas.cpp
     contracts/i_features_detector.h
     contracts/i_frame_processor.h
-    contracts/i_intrinsics_estimator.h
     converters.h
     core.h
     features/features_detector.cpp
@@ -69,6 +69,7 @@ target_link_libraries(
     opencv_calib3d
     fmt::fmt
     Eigen3::Eigen
+    nlohmann_json::nlohmann_json
 )
 
 add_executable(algo_tests

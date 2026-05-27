@@ -1,22 +1,24 @@
-#include "intrinsics_estimator.h"
+#include "algo/intrinsics_estimator.h"
 
 #include <algorithm>
+#include <fstream>
 #include <expected>
 
 #include <opencv2/opencv.hpp>
+#include <nlohmann/json.hpp>
 
-#include "core.h"
+#include "algo/core.h"
 
 namespace algo
 {
-    std::expected<Intrinsics, IIntrinsicsEstimator::Error> DefaultIntrinsics::GetIntrinsics()
+    std::expected<Intrinsics, DefaultIntrinsics::Error> DefaultIntrinsics::GetIntrinsics()
     {
         cv::VideoCapture cap(video_filepath_);
 
         if (!cap.isOpened())
         {
             std::cerr << "Error: Could not open video." << std::endl;
-            return std::unexpected(IIntrinsicsEstimator::Error::kNotOpenFile);
+            return std::unexpected(DefaultIntrinsics::Error::kNotOpenFile);
         }
 
         size_t width = static_cast<size_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
@@ -29,14 +31,14 @@ namespace algo
         return Intrinsics{.K = K, .width = width, .height = height};
     }
 
-    std::expected<Intrinsics, IIntrinsicsEstimator::Error> IntrinsicsEstimator::GetIntrinsics()
+    std::expected<Intrinsics, IntrinsicsEstimator::Error> IntrinsicsEstimator::GetIntrinsics()
     {
         cv::VideoCapture cap(video_filepath_);
 
         if (!cap.isOpened())
         {
             std::cerr << "Error: Could not open video." << std::endl;
-            return std::unexpected(IIntrinsicsEstimator::Error::kNotOpenFile);
+            return std::unexpected(IntrinsicsEstimator::Error::kNotOpenFile);
         }
 
         size_t width = static_cast<size_t>(cap.get(cv::CAP_PROP_FRAME_WIDTH));
@@ -46,5 +48,35 @@ namespace algo
         K << fx_, 0, cx_, 0, fy_, cy_, 0, 0, 1;
 
         return Intrinsics{.K = K, .width = width, .height = height};
+    }
+
+    std::expected<Intrinsics, IntrinsicsEstimator::Error> IntrinsicsEstimator::FromJsonFile(const std::string &filepath)
+    {
+        std::ifstream file(filepath);
+        if (!file.is_open())
+        {
+            return std::unexpected(Error::kNotOpenFile);
+        }
+
+        nlohmann::json json_data;
+        file >> json_data;
+
+        Intrinsics intrinsics;
+
+        intrinsics.width = json_data["width"].get<size_t>();
+        intrinsics.height = json_data["height"].get<size_t>();
+
+        double fx = json_data["fx"].get<double>();
+        double fy = json_data["fy"].get<double>();
+        double cx = json_data["cx"].get<double>();
+        double cy = json_data["cy"].get<double>();
+
+        intrinsics.K = Eigen::Matrix3d::Identity();
+        intrinsics.K(0, 0) = fx;
+        intrinsics.K(1, 1) = fy;
+        intrinsics.K(0, 2) = cx;
+        intrinsics.K(1, 2) = cy;
+
+        return intrinsics;
     }
 }

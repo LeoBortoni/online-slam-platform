@@ -39,7 +39,7 @@ namespace algo
         }
     }
 
-    std::optional<FrameData> FrameProcessor::ProcessFrame(const cv::Mat &frame)
+    std::optional<FrameData> FrameProcessor::ProcessFrame(const cv::Mat &frame, FrameID id)
     {
         cv::Mat frame_gray;
         cv::cvtColor(frame, frame_gray, cv::COLOR_BGR2GRAY);
@@ -52,16 +52,14 @@ namespace algo
 
         if (!img_features.has_value())
         {
-            curr_frame_idx_++;
             return std::nullopt;
         }
 
         FrameData frame_data{
             .frame_features = std::move(*img_features),
             .frame = frame.clone(),
-            .id = curr_frame_idx_};
+            .id = id};
 
-        curr_frame_idx_++;
         return frame_data;
     }
 

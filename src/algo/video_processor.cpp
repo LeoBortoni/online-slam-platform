@@ -22,7 +22,7 @@ namespace algo
 
         cv::Mat frame;
         std::vector<FrameData> result;
-        int i = 0;
+        int i = -1;
 
         while (true)
         {
@@ -38,7 +38,8 @@ namespace algo
                 continue;
             }
 
-            auto res = frame_processor_.ProcessFrame(frame);
+            auto res = frame_processor_.ProcessFrame(frame, static_cast<FrameID>(i));
+
             if (res.has_value())
             {
                 result.emplace_back(std::move(*res));

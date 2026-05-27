@@ -17,5 +17,6 @@ target_link_libraries(
   app
   PUBLIC 
     algo
-    visualizer)
+    visualizer
+    services)
     

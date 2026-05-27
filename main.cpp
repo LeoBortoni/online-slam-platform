@@ -17,6 +17,7 @@
 #include "visualizer/cloud_visualizer_2.h"
 #include "visualizer/video_matches.h"
 #include "algo/scene_graph/graph_sequencer.h"
+#include "services/serializer.h"
 
 std::filesystem::path GetExePath()
 {
@@ -27,14 +28,17 @@ std::filesystem::path GetExePath()
 
 int main(int argc, char *argv[])
 {
-    auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample.mp4").string();
+    auto video_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "trajectory_simulation.mp4").string();
+    // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample.mp4").string();
     //  auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "sample2.mp4").string();
     // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video.mp4").string();
     // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video2.avi").string();
 
+    auto video_gt_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
+
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);
-    algo::VideoProcessor video_processor(frame_processor, 5);
+    algo::VideoProcessor video_processor(frame_processor, 3);
     algo::FeaturesMatcher features_matcher;
     algo::VideoFeaturesMatcher video_features_matcher(features_matcher);
 
@@ -43,7 +47,8 @@ int main(int argc, char *argv[])
     std::vector<algo::FrameMatch> video_frames_match = video_features_matcher.MatchesFromVideo(video_frame_data);
     // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 30);
 
-    algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
+    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(video_gt_file).value();
+    // algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
     // algo::Intrinsics intrinsics = algo::IntrinsicsEstimator(video_file, 721.5377, 721.5377, 609.559, 172.854).GetIntrinsics().value();
 
     auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
@@ -66,6 +71,9 @@ int main(int argc, char *argv[])
     auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
     std::cout << "Out" << std::endl;
     visualizer::PlotReconstruction2(res2.value().get(), &track_repo, intrinsics);
+
+    auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
+    services::SerializeGraph(res2.value().get(), output_graph);
 
     return 0;
 }

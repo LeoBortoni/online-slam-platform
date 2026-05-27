@@ -12,11 +12,10 @@ namespace algo
     {
     public:
         FrameProcessor(IFeaturesDetector &detector, bool debug = false) : detector_(detector), debug_(debug) {}
-        std::optional<FrameData> ProcessFrame(const cv::Mat &frame) override;
+        std::optional<FrameData> ProcessFrame(const cv::Mat &frame, FrameID id) override;
 
     private:
         IFeaturesDetector &detector_;
         bool debug_{false};
-        size_t curr_frame_idx_{0};
     };
 }
