@@ -2,6 +2,8 @@
 
 #include <cassert>
 #include <ranges>
+#include <iostream>
+#include <fmt/format.h>
 
 #include "algo/fetch_image_features.h"
 #include "algo/log_node_error.h"
@@ -48,6 +50,7 @@ namespace algo
 
             if (!node_2_result)
             {
+                std::cout << fmt::format("[GraphSequencer] Tracking lost at Frame {}", fd_2.id) << std::endl;
                 return SequenceResult{it, false};
             }
 
@@ -73,6 +76,10 @@ namespace algo
 
             graph->AddNode(node2);
             graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
+
+            std::cout << fmt::format("[GraphSequencer] --- Frame {} ---", fd_2.id) << std::endl;
+            std::cout << fmt::format("[GraphSequencer] Tracks Observed: {}", node2.GetObservations().size()) << std::endl;
+            std::cout << fmt::format("[GraphSequencer] Novel Tracks: {}", novel_pts3d.cols()) << std::endl;
 
             LogNodeReprojectionError(intrinsics_, node2, &track_repo_);
         }

@@ -4,6 +4,7 @@
 #include <span>
 #include <map>
 
+#include <Eigen/Dense>
 #include <nlohmann/json.hpp>
 
 #include "algo/scene_graph/scene_graph.h"
@@ -14,39 +15,42 @@ namespace services
     void SerializeGraph(const algo::SceneGraph *graph, const std::string &output_filepath)
     {
         nlohmann::json json_payload;
-        nlohmann::json nodes_array = nlohmann::json::array();
+        auto nodes_array = nlohmann::json::array();
 
-        std::span<const algo::SceneNode *const> nodes = graph->GetAllNodes();
+        auto nodes = graph->GetAllNodes();
 
         for (size_t i = 0; i < nodes.size(); ++i)
         {
-            const algo::SceneNode *node = nodes[i];
+            auto node = nodes[i];
             nlohmann::json node_json;
 
             node_json["frame_id"] = node->Id();
             node_json["num_observations"] = node->GetObservations().size();
 
-            nlohmann::json r_array = nlohmann::json::array();
-            nlohmann::json t_array = nlohmann::json::array();
+            Eigen::Matrix3d R_wc = node->camera_pose.R.transpose();
+            Eigen::Vector3d C_w = -R_wc * node->camera_pose.T;
+
+            auto r_array = nlohmann::json::array();
+            auto c_array = nlohmann::json::array();
 
             for (int r = 0; r < 3; ++r)
             {
                 for (int c = 0; c < 3; ++c)
                 {
-                    r_array.push_back(node->camera_pose.R(r, c));
+                    r_array.push_back(R_wc(r, c));
                 }
             }
 
             for (int r = 0; r < 3; ++r)
             {
-                t_array.push_back(node->camera_pose.T(r));
+                c_array.push_back(C_w(r));
             }
 
-            node_json["R_cw"] = r_array;
-            node_json["t_cw"] = t_array;
+            node_json["R_wc"] = r_array;
+            node_json["C_w"] = c_array;
 
-            nlohmann::json edges_array = nlohmann::json::array();
-            for (std::map<algo::FrameID, algo::CovisibilityEdge>::const_iterator it = node->covisible_nodes.begin(); it != node->covisible_nodes.end(); ++it)
+            auto edges_array = nlohmann::json::array();
+            for (auto it = node->covisible_nodes.begin(); it != node->covisible_nodes.end(); ++it)
             {
                 nlohmann::json edge_json;
                 edge_json["target_node"] = it->second.target_node;
