@@ -3,12 +3,14 @@
 #include <fstream>
 #include <span>
 #include <map>
+#include <ranges>
 
 #include <Eigen/Dense>
 #include <nlohmann/json.hpp>
 
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
+#include "algo/core.h"
 
 namespace services
 {
@@ -70,5 +72,61 @@ namespace services
             out_file << json_payload.dump(4);
             out_file.close();
         }
+    }
+
+    void SerializeMatchedFeatures(const std::vector<algo::FrameData> &frame_datas, const std::vector<algo::FrameMatch> &matches, const std::string &output_filepath)
+    {
+        auto j_out = nlohmann::json::array();
+
+        for (const auto &match : matches)
+        {
+            auto it_query = std::ranges::find(frame_datas, match.query_frame, &algo::FrameData::id);
+            auto it_train = std::ranges::find(frame_datas, match.train_frame, &algo::FrameData::id);
+
+            if (it_query == frame_datas.end() || it_train == frame_datas.end())
+            {
+                continue;
+            }
+
+            const auto &fd_query = *it_query;
+            const auto &fd_train = *it_train;
+
+            auto j_match_set = nlohmann::json::object();
+            j_match_set["query_frame"] = match.query_frame;
+            j_match_set["train_frame"] = match.train_frame;
+
+            auto j_matches = nlohmann::json::array();
+
+            for (const auto &fm : match.features_match)
+            {
+                auto pt_query = fd_query.frame_features.feature_pts[fm.feature_query_idx];
+                auto pt_train = fd_train.frame_features.feature_pts[fm.feature_train_idx];
+
+                auto j_query = nlohmann::json::object();
+                j_query["frame_id"] = match.query_frame;
+                j_query["local_idx"] = fm.feature_query_idx;
+                j_query["x"] = pt_query.x;
+                j_query["y"] = pt_query.y;
+
+                auto j_train = nlohmann::json::object();
+                j_train["frame_id"] = match.train_frame;
+                j_train["local_idx"] = fm.feature_train_idx;
+                j_train["x"] = pt_train.x;
+                j_train["y"] = pt_train.y;
+
+                auto j_m = nlohmann::json::object();
+                j_m["distance"] = fm.distance;
+                j_m["query"] = std::move(j_query);
+                j_m["train"] = std::move(j_train);
+
+                j_matches.push_back(std::move(j_m));
+            }
+
+            j_match_set["matches"] = std::move(j_matches);
+            j_out.push_back(std::move(j_match_set));
+        }
+
+        auto f = std::ofstream(output_filepath);
+        f << j_out.dump(1);
     }
 }

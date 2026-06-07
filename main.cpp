@@ -18,6 +18,7 @@
 #include "visualizer/video_matches.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "services/serializer.h"
+#include "algo/load_simulator.h"
 
 std::filesystem::path GetExePath()
 {
@@ -35,6 +36,7 @@ int main(int argc, char *argv[])
     // auto video_file = (GetExePath() / ".." / ".." / ".." / "assets" / "video2.avi").string();
 
     auto video_gt_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
+    auto sim_features = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "perfect_tracks.json").string();
 
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);
@@ -68,12 +70,15 @@ int main(int argc, char *argv[])
     std::cout
         << "Enter" << std::endl;
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
-    auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
+    auto [sim_frame_data, sim_frames_match] = algo::LoadSimulatorData(sim_features, 3);
+    auto res2 = video_reconstructor.Reconstruct(intrinsics, sim_frame_data, sim_frames_match);
     std::cout << "Out" << std::endl;
     visualizer::PlotReconstruction2(res2.value().get(), &track_repo, intrinsics);
 
     auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
+    auto output_features_match = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "matchs_result.json").string();
     services::SerializeGraph(res2.value().get(), output_graph);
+    services::SerializeMatchedFeatures(video_frame_data, video_frames_match, output_features_match);
 
     return 0;
 }
