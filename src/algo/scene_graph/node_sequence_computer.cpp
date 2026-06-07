@@ -186,6 +186,8 @@ namespace algo
     {
         const auto &[known_matches_data, unknown_matches] = ParseMatches(node1, match.features_match, node_1_tracks, img_features2);
 
+        std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", known_matches_data.track_ids.size()) << std::endl;
+
         std::optional<CameraPoseResult> pose_result = ComputeCameraPose(
             known_matches_data.pts2d,
             known_matches_data.pts3d);
@@ -194,6 +196,8 @@ namespace algo
         {
             return std::nullopt;
         }
+
+        std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers returned by RANSAC: {}", pose_result->inliers.size()) << std::endl;
 
         std::vector<FeatureObservation> obs = BuildObservations(
             match.train_frame, pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);

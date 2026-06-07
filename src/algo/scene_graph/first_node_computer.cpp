@@ -23,6 +23,8 @@ namespace algo
                 std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.query_frame, match.train_frame) << std::endl;
             }
 
+            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}", curr, next) << std::endl;
+
             std::optional<GeometryInitializer::Result> initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, frames_data[i], frames_data[i + 1], frames_match[i]);
 
             if (initial_geometry.has_value())

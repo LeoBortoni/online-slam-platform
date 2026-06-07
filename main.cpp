@@ -71,7 +71,7 @@ int main(int argc, char *argv[])
         << "Enter" << std::endl;
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
     auto [sim_frame_data, sim_frames_match] = algo::LoadSimulatorData(sim_features, 3);
-    auto res2 = video_reconstructor.Reconstruct(intrinsics, sim_frame_data, sim_frames_match);
+    auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
     std::cout << "Out" << std::endl;
     visualizer::PlotReconstruction2(res2.value().get(), &track_repo, intrinsics);
 
