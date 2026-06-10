@@ -184,6 +184,8 @@ namespace algo
         const FrameMatch &match,
         const std::vector<Track> &node_1_tracks) const
     {
+        std::cout << fmt::format("[NodeSequenceComputer] Input Node1 Tracks: {}", node_1_tracks.size()) << std::endl;
+        std::cout << fmt::format("[NodeSequenceComputer] Input Match Feature Count: {}", match.features_match.size()) << std::endl;
         const auto &[known_matches_data, unknown_matches] = ParseMatches(node1, match.features_match, node_1_tracks, img_features2);
 
         std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", known_matches_data.track_ids.size()) << std::endl;

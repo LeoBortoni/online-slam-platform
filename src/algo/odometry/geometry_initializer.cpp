@@ -23,6 +23,7 @@ namespace algo
         }
 
         const auto &[pts1, pts2] = Points2DFromMatches(fd1.frame_features.feature_pts, fd2.frame_features.feature_pts, matches.features_match);
+        std::cout << fmt::format("[GeometryInitializer] Pts to guess pose: {}", pts1.cols()) << std::endl;
         auto guess_result = pose_guesser_.GuessRelativePose(intrinsics, pts1, pts2);
 
         if (!guess_result)
@@ -33,6 +34,7 @@ namespace algo
 
         const CameraPose &relative_pose = guess_result->relative_pose;
         const std::vector<size_t> &inlier_pts2d = guess_result->inliners_pts2d;
+        std::cout << std::format("[GeometryInitializer] Guess Relative Pts inliers size {}", inlier_pts2d.size()) << std::endl;
 
         Eigen::Matrix2Xd filtered_pts1 = pts1(Eigen::all, inlier_pts2d);
         Eigen::Matrix2Xd filtered_pts2 = pts2(Eigen::all, inlier_pts2d);

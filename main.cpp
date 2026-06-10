@@ -47,7 +47,7 @@ int main(int argc, char *argv[])
     std::vector<algo::FrameData> video_frame_data = video_processor.ProcessVideo(video_file).value();
 
     std::vector<algo::FrameMatch> video_frames_match = video_features_matcher.MatchesFromVideo(video_frame_data);
-    // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 30);
+    visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 4, 1000);
 
     algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(video_gt_file).value();
     // algo::Intrinsics intrinsics = algo::DefaultIntrinsics(video_file).GetIntrinsics().value();
@@ -77,8 +77,10 @@ int main(int argc, char *argv[])
 
     auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
     auto output_features_match = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "matchs_result.json").string();
+    auto output_features_detected = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "detected_features.json").string();
     services::SerializeGraph(res2.value().get(), output_graph);
     services::SerializeMatchedFeatures(video_frame_data, video_frames_match, output_features_match);
+    services::SerializeDetectedFeatures(video_frame_data, output_features_detected);
 
     return 0;
 }

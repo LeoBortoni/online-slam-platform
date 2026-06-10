@@ -40,8 +40,10 @@ namespace algo
             node_1_tracks.reserve(node_1.GetObservations().size());
             std::ranges::transform(node_1.GetObservations(), std::back_inserter(node_1_tracks), [this](const FeatureObservation &obs)
                                    { return this->track_repo_.GetTrack(obs.track_id); });
+
             std::cout << fmt::format("[GraphSequencer] Preparing sequence from Frame {} to Frame {}", fd_1.id, fd_2.id) << std::endl;
             std::cout << fmt::format("[GraphSequencer] Node {} Track Capacity: {}", fd_1.id, node_1_tracks.size()) << std::endl;
+            std::cout << fmt::format("[GraphSequencer] Input Match Feature Count: {}", match.features_match.size()) << std::endl;
 
             std::optional<NodeSequenceComputer::Result> node_2_result = node_sequence_computer_.Next(
                 node_1,

@@ -74,6 +74,32 @@ namespace services
         }
     }
 
+    void SerializeDetectedFeatures(const std::vector<algo::FrameData> &frame_datas, const std::string &output_filepath)
+    {
+        auto j_out = nlohmann::json::array();
+
+        for (const auto &fd : frame_datas)
+        {
+            auto j_frame = nlohmann::json::object();
+            j_frame["frame_id"] = fd.id;
+
+            auto j_keypoints = nlohmann::json::array();
+            for (const auto &pt : fd.frame_features.feature_pts)
+            {
+                auto j_pt = nlohmann::json::object();
+                j_pt["x"] = pt.x;
+                j_pt["y"] = pt.y;
+                j_keypoints.push_back(std::move(j_pt));
+            }
+
+            j_frame["keypoints"] = std::move(j_keypoints);
+            j_out.push_back(std::move(j_frame));
+        }
+
+        auto f = std::ofstream(output_filepath);
+        f << j_out.dump(1);
+    }
+
     void SerializeMatchedFeatures(const std::vector<algo::FrameData> &frame_datas, const std::vector<algo::FrameMatch> &matches, const std::string &output_filepath)
     {
         auto j_out = nlohmann::json::array();
@@ -88,8 +114,8 @@ namespace services
                 continue;
             }
 
-            const auto &fd_query = *it_query;
-            const auto &fd_train = *it_train;
+            auto fd_query = *it_query;
+            auto fd_train = *it_train;
 
             auto j_match_set = nlohmann::json::object();
             j_match_set["query_frame"] = match.query_frame;
@@ -103,14 +129,10 @@ namespace services
                 auto pt_train = fd_train.frame_features.feature_pts[fm.feature_train_idx];
 
                 auto j_query = nlohmann::json::object();
-                j_query["frame_id"] = match.query_frame;
-                j_query["local_idx"] = fm.feature_query_idx;
                 j_query["x"] = pt_query.x;
                 j_query["y"] = pt_query.y;
 
                 auto j_train = nlohmann::json::object();
-                j_train["frame_id"] = match.train_frame;
-                j_train["local_idx"] = fm.feature_train_idx;
                 j_train["x"] = pt_train.x;
                 j_train["y"] = pt_train.y;
 

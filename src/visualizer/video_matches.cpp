@@ -12,10 +12,13 @@ namespace visualizer
 {
     void VisualizeVideoMatches(const std::vector<algo::FrameMatch> &frames_match,
                                const std::vector<algo::FrameData> &frames_data,
+                               int n_features_shown,
                                int delay_ms = 30)
     {
         const std::string win_name = "Match Visualization";
-        cv::namedWindow(win_name, cv::WINDOW_AUTOSIZE);
+        cv::namedWindow(win_name, cv::WINDOW_NORMAL);
+
+        bool window_resized = false;
 
         for (size_t i = 0; i < frames_match.size(); ++i)
         {
@@ -29,6 +32,12 @@ namespace visualizer
 
             const auto &data_curr = frames_data[match_data.query_frame];
             const auto &data_next = frames_data[match_data.train_frame];
+
+            if (!window_resized)
+            {
+                cv::resizeWindow(win_name, data_curr.frame.cols, data_curr.frame.rows);
+                window_resized = true;
+            }
 
             cv::Mat canvas;
 
@@ -48,23 +57,33 @@ namespace visualizer
                     kp_next.emplace_back(algo::ToCv(fp));
                 }
 
+                size_t display_limit = std::min(match_data.features_match.size(), static_cast<size_t>(n_features_shown));
                 std::vector<cv::DMatch> cv_matches;
-                cv_matches.reserve(match_data.features_match.size());
-                for (const auto &m : match_data.features_match)
+                cv_matches.reserve(display_limit);
+
+                for (size_t j = 0; j < display_limit; ++j)
                 {
+                    const auto &m = match_data.features_match[j];
                     cv_matches.emplace_back(m.feature_query_idx, m.feature_train_idx, m.distance);
                 }
 
                 cv::drawMatches(data_curr.frame, kp_curr,
                                 data_next.frame, kp_next,
                                 cv_matches, canvas,
-                                cv::Scalar(0, 255, 0),
+                                cv::Scalar::all(-1),
                                 cv::Scalar::all(-1),
                                 std::vector<char>(),
                                 cv::DrawMatchesFlags::NOT_DRAW_SINGLE_POINTS);
 
-                std::string info = fmt::format("Frame {} -> {} | Matches: {}",
-                                               match_data.query_frame, match_data.train_frame, cv_matches.size());
+                cv::line(canvas,
+                         cv::Point(data_curr.frame.cols, 0),
+                         cv::Point(data_curr.frame.cols, canvas.rows),
+                         cv::Scalar(255, 255, 255),
+                         2);
+
+                std::string info = fmt::format("Frame {} -> {} | Matches: {} (Showing: {})",
+                                               match_data.query_frame, match_data.train_frame,
+                                               match_data.features_match.size(), display_limit);
                 cv::putText(canvas, info, cv::Point(10, 30),
                             cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 255, 0), 2);
             }
@@ -74,6 +93,11 @@ namespace visualizer
                     data_curr.frame.type() == data_next.frame.type())
                 {
                     cv::hconcat(data_curr.frame, data_next.frame, canvas);
+                    cv::line(canvas,
+                             cv::Point(data_curr.frame.cols, 0),
+                             cv::Point(data_curr.frame.cols, canvas.rows),
+                             cv::Scalar(255, 255, 255),
+                             2);
                 }
                 else
                 {

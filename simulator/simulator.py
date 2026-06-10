@@ -47,10 +47,20 @@ class Camera:
 class Scene:
     def __init__(self, num_points: int) -> None:
         np.random.seed(42)
-        pts = np.random.uniform(low=-15.0, high=25.0, size=(num_points, 3))
+        pts = np.random.uniform(low=-50.0, high=100.0, size=(num_points, 3))
         pts[:, 1] = np.random.uniform(low=-4.0, high=4.0, size=(num_points,))
-        patterns = np.random.randint(0, 2, size=(num_points, 4, 4), dtype=np.uint8) * 255
         
+        patterns = np.zeros((num_points, 64, 64), dtype=np.uint8)
+        for i in range(num_points):
+            patch = np.zeros((64, 64), dtype=np.uint8)
+            for _ in range(np.random.randint(4, 10)):
+                pt1 = (np.random.randint(0, 64), np.random.randint(0, 64))
+                pt2 = (np.random.randint(0, 64), np.random.randint(0, 64))
+                color = int(np.random.randint(150, 255))
+                thickness = np.random.randint(1, 4)
+                cv2.line(patch, pt1, pt2, color, thickness)
+            patterns[i] = cv2.GaussianBlur(patch, (3, 3), 0.5)
+            
         features = []
         for i in range(num_points):
             features.append(SceneFeature(feature_id=i, pt3d=pts[i], pattern=patterns[i]))
@@ -140,15 +150,21 @@ class Simulator:
     def _filter_valid_projections(self, hom_2d: np.ndarray, object_width: float, near_clip_z: float) -> np.ndarray:
         z = hom_2d[:, 2]
         valid_z = z > near_clip_z
-        valid_indices = np.where(valid_z)[0]
+        
+        s = np.zeros_like(z)
+        s[valid_z] = self.camera.fx * object_width / z[valid_z]
+        valid_s = s >= 35.0
+        
+        combined_mask = valid_z & valid_s
+        valid_indices = np.where(combined_mask)[0]
         
         u = hom_2d[valid_indices, 0] / z[valid_indices]
         v = hom_2d[valid_indices, 1] / z[valid_indices]
-        s = self.camera.fx * object_width / z[valid_indices]
+        s_valid = s[valid_indices]
         
         u_int = u.astype(np.int32)
         v_int = v.astype(np.int32)
-        s_int = np.maximum(s.astype(np.int32), 4)
+        s_int = s_valid.astype(np.int32)
         half_size = s_int // 2
         
         valid_uv = (
@@ -159,10 +175,10 @@ class Simulator:
         )
         
         return valid_indices[valid_uv]
-    
+
     def _draw_patch(self, frame: np.ndarray, mask: np.ndarray, feature: SceneFeature, u: int, v: int, s: int) -> None:
         hs = s // 2
-        patch = cv2.resize(feature.pattern, (s, s), interpolation=cv2.INTER_NEAREST)
+        patch = cv2.resize(feature.pattern, (s, s), interpolation=cv2.INTER_LINEAR)
         patch_color = cv2.cvtColor(patch, cv2.COLOR_GRAY2BGR)
         
         y1 = v - hs
@@ -170,10 +186,15 @@ class Simulator:
         x1 = u - hs
         x2 = x1 + s
         
-        frame[y1:y2, x1:x2] = patch_color
-        mask[y1:y2, x1:x2] = feature.feature_id
+        roi = frame[y1:y2, x1:x2]
+        frame[y1:y2, x1:x2] = np.maximum(roi, patch_color)
+        
+        patch_mask = patch > 0
+        mask_roi = mask[y1:y2, x1:x2]
+        mask_roi[patch_mask] = feature.feature_id
+        mask[y1:y2, x1:x2] = mask_roi
 
-    def render_frame(self, camera_pose: CameraPose) -> tuple[np.ndarray, list[dict]]:
+    def render_frame(self, camera_pose: CameraPose) -> tuple[np.ndarray, list[dict], np.ndarray]:
         frame = np.zeros((self.camera.height, self.camera.width, 3), dtype=np.uint8)
         mask = np.full((self.camera.height, self.camera.width), -1, dtype=np.int32)
         pts_3d = np.array([f.pt3d for f in self.scene.features], dtype=np.float64)
@@ -193,17 +214,19 @@ class Simulator:
         v = hom_2d_sorted[:, 1] / z_sorted
         s = self.camera.fx * object_width / z_sorted
         
-        for i in range(len(sorted_indices)):
-            orig_idx = sorted_indices[i]
-            feature = self.scene.features[orig_idx]
-            self._draw_patch(frame, mask, feature, int(u[i]), int(v[i]), int(s[i]))
-            
         observations = []
         for i in range(len(sorted_indices)):
             orig_idx = sorted_indices[i]
             feature = self.scene.features[orig_idx]
-            center_x = int(u[i])
-            center_y = int(v[i])
+            
+            u_int = int(u[i])
+            v_int = int(v[i])
+            s_int = int(s[i])
+            
+            self._draw_patch(frame, mask, feature, u_int, v_int, s_int)
+            
+            center_x = u_int
+            center_y = v_int
             
             if mask[center_y, center_x] == feature.feature_id:
                 observations.append({
@@ -212,10 +235,13 @@ class Simulator:
                     "v": float(v[i])
                 })
             
-        return frame, observations
+        return frame, observations, mask
 
     def run(self, output_dir: Path) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
+        masks_dir = output_dir / "masks"
+        masks_dir.mkdir(parents=True, exist_ok=True)
+        
         video_path = output_dir / "trajectory_simulation.mp4"
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         out = cv2.VideoWriter(
@@ -230,8 +256,10 @@ class Simulator:
         perfect_tracks = []
 
         for frame_idx, camera_pose in enumerate(poses):
-            frame, observations = self.render_frame(camera_pose)
+            frame, observations, mask = self.render_frame(camera_pose)
             out.write(frame)
+            
+            np.save(masks_dir / f"mask_{frame_idx:04d}.npy", mask)
 
             trajectory_gt.append(
                 {"frame_id": frame_idx, "R_cw": camera_pose.R_cw.tolist(), "t_cw": camera_pose.t_cw.tolist()}
