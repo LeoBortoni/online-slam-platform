@@ -23,34 +23,13 @@ namespace algo
                 std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.query_frame, match.train_frame) << std::endl;
             }
 
-            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}", curr, next) << std::endl;
+            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}, with {} matches", curr, next, match.features_match.size()) << std::endl;
 
             std::optional<GeometryInitializer::Result> initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, frames_data[i], frames_data[i + 1], frames_match[i]);
-
-            if (initial_geometry.has_value())
+            size_t min_3d_pts_number = 80;
+            if (initial_geometry.has_value() && initial_geometry->pts_3d.cols() >= min_3d_pts_number)
             {
-                auto num_pts = initial_geometry->pts_3d.cols();
-                auto T = initial_geometry->relative_pose.T;
-
-                auto min_depth = std::numeric_limits<double>::max();
-                auto max_depth = std::numeric_limits<double>::lowest();
-                auto sum_depth = 0.0;
-
-                for (auto c = 0; c < num_pts; ++c)
-                {
-                    auto z = initial_geometry->pts_3d(2, c);
-                    min_depth = std::min(min_depth, z);
-                    max_depth = std::max(max_depth, z);
-                    sum_depth += z;
-                }
-
-                auto mean_depth = num_pts > 0 ? sum_depth / num_pts : 0.0;
-
-                std::cout << fmt::format("[FirstNodeComputer] Frames {} -> {} Init", curr, next) << std::endl;
-                std::cout << fmt::format("[FirstNodeComputer] T_cw: [{:.4f}, {:.4f}, {:.4f}]", T.x(), T.y(), T.z()) << std::endl;
-                std::cout << fmt::format("[FirstNodeComputer] Triangulated: {}", num_pts) << std::endl;
-                std::cout << fmt::format("[FirstNodeComputer] Z Stats - Min: {:.2f}, Max: {:.2f}, Mean: {:.2f}", min_depth, max_depth, mean_depth) << std::endl;
-
+                std::cout << fmt::format("[FirstNodeComputer] First node with 3D pts: {}", initial_geometry->pts_3d.cols()) << std::endl;
                 return FirstNodeComputer::Result{
                     .node = SceneNode(next, std::move(initial_geometry->relative_pose)),
                     .pts3d = std::move(initial_geometry->pts_3d),

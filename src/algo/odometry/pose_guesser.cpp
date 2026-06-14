@@ -25,7 +25,7 @@ namespace algo
         cv::Mat cv_pts2(pts2.cols(), 1, CV_64FC2, const_cast<double *>(pts2.data()));
 
         cv::Mat inlier_mask;
-        cv::Mat E = cv::findEssentialMat(cv_pts1, cv_pts2, k_mat, cv::RANSAC, 0.999, 1.0, inlier_mask);
+        cv::Mat E = cv::findEssentialMat(cv_pts1, cv_pts2, k_mat, cv::RANSAC, 0.999, 2.0, inlier_mask);
 
         if (E.empty())
         {

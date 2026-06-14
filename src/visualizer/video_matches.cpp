@@ -15,23 +15,26 @@ namespace visualizer
                                int n_features_shown,
                                int delay_ms = 30)
     {
-        const std::string win_name = "Match Visualization";
+        auto win_name = std::string("Match Visualization");
         cv::namedWindow(win_name, cv::WINDOW_NORMAL);
 
-        bool window_resized = false;
+        auto window_resized = false;
 
-        for (size_t i = 0; i < frames_match.size(); ++i)
+        for (auto i = size_t{0}; i < frames_match.size(); ++i)
         {
             const auto &match_data = frames_match[i];
 
-            if (match_data.query_frame >= frames_data.size() || match_data.train_frame >= frames_data.size())
+            auto it_curr = std::ranges::find(frames_data, match_data.query_frame, &algo::FrameData::id);
+            auto it_next = std::ranges::find(frames_data, match_data.train_frame, &algo::FrameData::id);
+
+            if (it_curr == frames_data.end() || it_next == frames_data.end())
             {
-                std::cerr << "[Error] Frame indices out of bounds for match " << i << std::endl;
+                std::cerr << "[Error] Frame data not found for match " << i << std::endl;
                 continue;
             }
 
-            const auto &data_curr = frames_data[match_data.query_frame];
-            const auto &data_next = frames_data[match_data.train_frame];
+            const auto &data_curr = *it_curr;
+            const auto &data_next = *it_next;
 
             if (!window_resized)
             {
@@ -39,11 +42,12 @@ namespace visualizer
                 window_resized = true;
             }
 
-            cv::Mat canvas;
+            auto canvas = cv::Mat();
 
             if (!match_data.features_match.empty())
             {
-                std::vector<cv::KeyPoint> kp_curr, kp_next;
+                auto kp_curr = std::vector<cv::KeyPoint>();
+                auto kp_next = std::vector<cv::KeyPoint>();
                 kp_curr.reserve(data_curr.frame_features.feature_pts.size());
                 kp_next.reserve(data_next.frame_features.feature_pts.size());
 
@@ -57,13 +61,17 @@ namespace visualizer
                     kp_next.emplace_back(algo::ToCv(fp));
                 }
 
-                size_t display_limit = std::min(match_data.features_match.size(), static_cast<size_t>(n_features_shown));
-                std::vector<cv::DMatch> cv_matches;
+                auto sorted_matches = match_data.features_match;
+                std::sort(sorted_matches.begin(), sorted_matches.end(), [](const auto &a, const auto &b)
+                          { return a.distance < b.distance; });
+
+                auto display_limit = std::min(sorted_matches.size(), static_cast<size_t>(n_features_shown));
+                auto cv_matches = std::vector<cv::DMatch>();
                 cv_matches.reserve(display_limit);
 
-                for (size_t j = 0; j < display_limit; ++j)
+                for (auto j = size_t{0}; j < display_limit; ++j)
                 {
-                    const auto &m = match_data.features_match[j];
+                    const auto &m = sorted_matches[j];
                     cv_matches.emplace_back(m.feature_query_idx, m.feature_train_idx, m.distance);
                 }
 
@@ -81,9 +89,9 @@ namespace visualizer
                          cv::Scalar(255, 255, 255),
                          2);
 
-                std::string info = fmt::format("Frame {} -> {} | Matches: {} (Showing: {})",
-                                               match_data.query_frame, match_data.train_frame,
-                                               match_data.features_match.size(), display_limit);
+                auto info = fmt::format("Frame {} -> {} | Matches: {} (Showing Top: {})",
+                                        match_data.query_frame, match_data.train_frame,
+                                        match_data.features_match.size(), display_limit);
                 cv::putText(canvas, info, cv::Point(10, 30),
                             cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 255, 0), 2);
             }
@@ -110,7 +118,7 @@ namespace visualizer
 
             cv::imshow(win_name, canvas);
 
-            char key = static_cast<char>(cv::waitKey(delay_ms));
+            auto key = static_cast<char>(cv::waitKey(delay_ms));
             if (key == 27)
                 break;
             if (key == 32)

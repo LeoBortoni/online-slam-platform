@@ -13,7 +13,7 @@ namespace algo
     class FeaturesMatcher : public IFeaturesMatcher
     {
     public:
-        FeaturesMatcher(const float matching_thres_ratio = 0.75) : matching_thres_ratio_(matching_thres_ratio)
+        FeaturesMatcher(const float matching_thres_ratio = 0.5) : matching_thres_ratio_(matching_thres_ratio)
         {
             matcher_ = cv::BFMatcher::create(cv::NORM_HAMMING, false);
         }
