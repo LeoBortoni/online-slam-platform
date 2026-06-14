@@ -45,8 +45,6 @@ add_library(algo
     scene_graph/graph_sequencer.cpp
     track/track_repository.cpp
     track/track_repository.h
-    tracker.cpp
-    tracker.h
     video_features_matcher.cpp
     video_features_matcher.h
     video_processor.cpp
@@ -57,8 +55,6 @@ add_library(algo
     log_node_error.h
     load_simulator.h
     )
-
-# target_include_directories(algo PUBLIC "./")
 
 target_link_libraries(
   algo

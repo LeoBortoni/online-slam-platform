@@ -11,12 +11,10 @@
 #include "algo/features/features_matcher.h"
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
-#include "algo/tracker.h"
 #include "algo/video_features_matcher.h"
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
 #include "visualizer/cloud_visualizer.h"
-#include "visualizer/cloud_visualizer_2.h"
 #include "visualizer/video_matches.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "services/serializer.h"
@@ -88,8 +86,6 @@ int main(int argc, char *argv[])
 
     // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 4, 1000);
 
-    auto res = algo::BuildReconstruction(intrinsics, video_frame_data, video_frames_match);
-    visualizer::PlotReconstruction(res.value(), intrinsics);
     algo::PoseGuesser pose_guesser;
     algo::Triangulator triangulator;
     algo::ConsistenceTriangulationFilter triangulation_filter;
@@ -107,7 +103,7 @@ int main(int argc, char *argv[])
     auto [sim_frame_data, sim_frames_match] = algo::LoadSimulatorData(sim_features, 5);
     auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
     std::cout << "Out" << std::endl;
-    visualizer::PlotReconstruction2(res2.value().get(), &track_repo, intrinsics);
+    visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
 
     auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
     auto output_features_match = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "matchs_result.json").string();

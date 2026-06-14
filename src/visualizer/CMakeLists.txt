@@ -6,8 +6,6 @@ find_package(Eigen3 CONFIG REQUIRED)
 add_library(visualizer 
     cloud_visualizer.h
     cloud_visualizer.cpp
-    cloud_visualizer_2.h
-    cloud_visualizer_2.cpp
     video_matches.h
     video_matches.cpp
     )

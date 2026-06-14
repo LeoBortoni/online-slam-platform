@@ -45,7 +45,6 @@ namespace algo
     using FrameID = size_t;
     using TrackID = size_t;
     using FeatureIdx = size_t;
-    using KeyPointID = size_t;
 
     struct FrameData
     {

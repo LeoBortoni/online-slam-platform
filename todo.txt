@@ -1,0 +1,10 @@
+refactor reconsturction entity
+fix edge node adding
+refaactor simulator to allow more videos
+add logger
+add more feature types in simulator
+regression test for feature detection
+add pyglue as feature matcher/detector
+tune matcher parameters
+add bundle adjusment
+add loopclosure when light is dark

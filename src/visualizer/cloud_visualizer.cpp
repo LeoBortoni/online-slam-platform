@@ -4,21 +4,23 @@
 #include <iostream>
 #include <string>
 #include <array>
+#include <memory>
 
 #include <Eigen/Dense>
 #include <opencv2/opencv.hpp>
 #include <rerun.hpp>
 
 #include "algo/core.h"
-#include "algo/tracker.h"
+#include "algo/scene_graph/scene_graph.h"
+#include "algo/track/track_repository.h"
 
 namespace visualizer
 {
-    void PlotReconstruction(const algo::ReconstructionMap &recon_map, const algo::Intrinsics &intrinsics)
+    void PlotReconstruction(const algo::SceneGraph *graph, const algo::TrackRepository *repo, const algo::Intrinsics &intrinsics)
     {
         rerun::RecordingStream rec("SfM_Reconstruction");
 
-        auto spawn_result = rec.spawn();
+        rerun::Error spawn_result = rec.spawn();
         if (spawn_result.is_err())
         {
             std::cout << "Failed to spawn Rerun viewer: " << spawn_result.description << std::endl;
@@ -28,13 +30,13 @@ namespace visualizer
         rec.log("reconstruction", rerun::ViewCoordinates::RDF);
 
         std::vector<rerun::Position3D> point_cloud;
-        point_cloud.reserve(recon_map.GetAllTracks().size());
+        point_cloud.reserve(repo->GetAllTracks().size());
 
-        for (const auto &[tid, track] : recon_map.GetAllTracks())
+        for (const algo::Track *const track_ptr : repo->GetAllTracks())
         {
-            point_cloud.push_back({static_cast<float>(track.pt_3d.x),
-                                   static_cast<float>(track.pt_3d.y),
-                                   static_cast<float>(track.pt_3d.z)});
+            point_cloud.push_back({static_cast<float>(track_ptr->pt3d.x()),
+                                   static_cast<float>(track_ptr->pt3d.y()),
+                                   static_cast<float>(track_ptr->pt3d.z())});
         }
 
         std::vector<rerun::Radius> pt_radii = {rerun::Radius::ui_points(2.0f)};
@@ -46,12 +48,11 @@ namespace visualizer
                     .with_colors(pt_colors));
 
         std::vector<rerun::Position3D> camera_centers;
-        camera_centers.reserve(recon_map.GetAllPoses().size());
+        camera_centers.reserve(graph->GetAllNodes().size());
 
-        for (const auto &[fid, pose] : recon_map.GetAllPoses())
+        for (const algo::SceneNode *const node_ptr : graph->GetAllNodes())
         {
-            // C = -R^T * T
-            Eigen::Vector3d C = -pose.R.transpose() * pose.T;
+            Eigen::Vector3d C = -node_ptr->camera_pose.R.transpose() * node_ptr->camera_pose.T;
 
             camera_centers.push_back({static_cast<float>(C.x()),
                                       static_cast<float>(C.y()),
@@ -75,13 +76,12 @@ namespace visualizer
                     .with_radii(node_radii)
                     .with_colors(node_colors));
 
-        for (const auto &[fid, pose] : recon_map.GetAllPoses())
+        for (const algo::SceneNode *const node_ptr : graph->GetAllNodes())
         {
-            rec.set_time_sequence("frame", fid);
+            rec.set_time_sequence("frame", node_ptr->Id());
 
-            // C = -R^T * T
-            Eigen::Vector3d C = -pose.R.transpose() * pose.T;
-            Eigen::Matrix3d R_t = pose.R.transpose();
+            Eigen::Vector3d C = -node_ptr->camera_pose.R.transpose() * node_ptr->camera_pose.T;
+            Eigen::Matrix3d R_t = node_ptr->camera_pose.R.transpose();
 
             std::array<float, 3> c_vec = {
                 static_cast<float>(C.x()),
