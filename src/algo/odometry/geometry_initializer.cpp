@@ -16,9 +16,9 @@ namespace algo
                                                                                              const FrameData &fd2,
                                                                                              const FrameMatch &matches)
     {
-        if (fd1.id != matches.query_frame || fd2.id != matches.train_frame)
+        if (fd1.id != matches.frame1 || fd2.id != matches.frame2)
         {
-            std::cout << std::format("[GeometryInitializer] Frames match mismatch: fd1.id {} fd1.id {} query_frame.id {} and train_frame.id {}", fd1.id, fd2.id, matches.query_frame, matches.train_frame) << std::endl;
+            std::cout << std::format("[GeometryInitializer] Frames match mismatch: fd1.id {} fd1.id {} query_frame.id {} and train_frame.id {}", fd1.id, fd2.id, matches.frame1, matches.frame2) << std::endl;
             return std::nullopt;
         }
 
@@ -57,7 +57,7 @@ namespace algo
         for (size_t local_idx : inliers)
         {
             size_t match_idx = inlier_pts2d[local_idx];
-            final_inliers.push_back(static_cast<size_t>(matches.features_match[match_idx].feature_train_idx));
+            final_inliers.push_back(static_cast<size_t>(matches.features_match[match_idx].feature_2_idx));
         }
 
         return Result{

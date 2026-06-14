@@ -24,8 +24,8 @@ namespace visualizer
         {
             const auto &match_data = frames_match[i];
 
-            auto it_curr = std::ranges::find(frames_data, match_data.query_frame, &algo::FrameData::id);
-            auto it_next = std::ranges::find(frames_data, match_data.train_frame, &algo::FrameData::id);
+            auto it_curr = std::ranges::find(frames_data, match_data.frame1, &algo::FrameData::id);
+            auto it_next = std::ranges::find(frames_data, match_data.frame2, &algo::FrameData::id);
 
             if (it_curr == frames_data.end() || it_next == frames_data.end())
             {
@@ -72,7 +72,7 @@ namespace visualizer
                 for (auto j = size_t{0}; j < display_limit; ++j)
                 {
                     const auto &m = sorted_matches[j];
-                    cv_matches.emplace_back(m.feature_query_idx, m.feature_train_idx, m.distance);
+                    cv_matches.emplace_back(m.feature_1_idx, m.feature_2_idx, m.distance);
                 }
 
                 cv::drawMatches(data_curr.frame, kp_curr,
@@ -90,7 +90,7 @@ namespace visualizer
                          2);
 
                 auto info = fmt::format("Frame {} -> {} | Matches: {} (Showing Top: {})",
-                                        match_data.query_frame, match_data.train_frame,
+                                        match_data.frame1, match_data.frame2,
                                         match_data.features_match.size(), display_limit);
                 cv::putText(canvas, info, cv::Point(10, 30),
                             cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 255, 0), 2);

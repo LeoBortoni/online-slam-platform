@@ -55,15 +55,15 @@ namespace algo
 
     struct FeatureMatch
     {
-        int feature_query_idx{-1};
-        int feature_train_idx{-1};
+        int feature_1_idx{-1};
+        int feature_2_idx{-1};
         float distance;
     };
 
     struct FrameMatch
     {
-        FrameID query_frame;
-        FrameID train_frame;
+        FrameID frame1;
+        FrameID frame2;
         std::vector<FeatureMatch> features_match;
     };
 
@@ -74,5 +74,15 @@ namespace algo
         TrackID id;
         Eigen::Vector3d pt3d;
         Descriptor representative_descriptor;
+    };
+
+    struct FramesObsevation
+    {
+        FrameID frame1_id;
+        FrameID frame2_id;
+        Eigen::Matrix2Xd pts2d_1;
+        Eigen::Matrix2Xd pts2d_2;
+        Descriptor d1;
+        Descriptor d2;
     };
 }

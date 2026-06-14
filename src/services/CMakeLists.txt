@@ -1,7 +1,9 @@
 find_package(nlohmann_json REQUIRED)
 
 add_library(services 
-    serializer.h serializer.cpp)
+            load_simulator.h
+            serializer.h 
+            serializer.cpp)
 
 target_link_libraries(
   services

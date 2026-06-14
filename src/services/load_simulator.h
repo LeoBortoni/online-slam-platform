@@ -65,8 +65,8 @@ namespace algo
         for (auto k = size_t{0}; k + 1 < frames_data.size(); ++k)
         {
             auto fm = FrameMatch();
-            fm.query_frame = frames_data[k].id;
-            fm.train_frame = frames_data[k + 1].id;
+            fm.frame1 = frames_data[k].id;
+            fm.frame2 = frames_data[k + 1].id;
 
             const auto &map_query = frame_track_maps[k];
             const auto &map_train = frame_track_maps[k + 1];
@@ -80,8 +80,8 @@ namespace algo
                 if (it != map_train.end())
                 {
                     auto m = FeatureMatch();
-                    m.feature_query_idx = static_cast<int>(query_idx);
-                    m.feature_train_idx = static_cast<int>(it->second);
+                    m.feature_1_idx = static_cast<int>(query_idx);
+                    m.feature_2_idx = static_cast<int>(it->second);
                     m.distance = 0.0f;
                     fm.features_match.push_back(m);
                 }

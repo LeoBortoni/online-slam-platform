@@ -106,8 +106,8 @@ namespace services
 
         for (const auto &match : matches)
         {
-            auto it_query = std::ranges::find(frame_datas, match.query_frame, &algo::FrameData::id);
-            auto it_train = std::ranges::find(frame_datas, match.train_frame, &algo::FrameData::id);
+            auto it_query = std::ranges::find(frame_datas, match.frame1, &algo::FrameData::id);
+            auto it_train = std::ranges::find(frame_datas, match.frame2, &algo::FrameData::id);
 
             if (it_query == frame_datas.end() || it_train == frame_datas.end())
             {
@@ -118,15 +118,15 @@ namespace services
             auto fd_train = *it_train;
 
             auto j_match_set = nlohmann::json::object();
-            j_match_set["query_frame"] = match.query_frame;
-            j_match_set["train_frame"] = match.train_frame;
+            j_match_set["query_frame"] = match.frame1;
+            j_match_set["train_frame"] = match.frame2;
 
             auto j_matches = nlohmann::json::array();
 
             for (const auto &fm : match.features_match)
             {
-                auto pt_query = fd_query.frame_features.feature_pts[fm.feature_query_idx];
-                auto pt_train = fd_train.frame_features.feature_pts[fm.feature_train_idx];
+                auto pt_query = fd_query.frame_features.feature_pts[fm.feature_1_idx];
+                auto pt_train = fd_train.frame_features.feature_pts[fm.feature_2_idx];
 
                 auto j_query = nlohmann::json::object();
                 j_query["x"] = pt_query.x;

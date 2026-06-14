@@ -47,7 +47,7 @@ namespace algo
 
             for (const FeatureMatch &m : matches)
             {
-                auto it = std::ranges::find(node.GetObservations(), m.feature_query_idx, &FeatureObservation::frame_feature_idx);
+                auto it = std::ranges::find(node.GetObservations(), m.feature_1_idx, &FeatureObservation::frame_feature_idx);
 
                 if (it != node.GetObservations().end())
                 {
@@ -57,7 +57,7 @@ namespace algo
                     known_track_ids.push_back(track.id);
                     known_pts3d.col(known_count) = track.pt3d;
 
-                    FeatureIdx train_idx = static_cast<FeatureIdx>(m.feature_train_idx);
+                    FeatureIdx train_idx = static_cast<FeatureIdx>(m.feature_2_idx);
                     known_train_indices.push_back(train_idx);
 
                     known_pts2d(0, known_count) = img_features2.feature_pts[train_idx].x;
@@ -169,7 +169,7 @@ namespace algo
         for (size_t local_idx : triangulation_inliers)
         {
             novel_features_2_idxs.push_back(
-                static_cast<FeatureIdx>(unknown_matches[local_idx].feature_train_idx));
+                static_cast<FeatureIdx>(unknown_matches[local_idx].feature_2_idx));
         }
 
         return TriangulationResult{
@@ -202,9 +202,9 @@ namespace algo
         std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers returned by RANSAC: {}", pose_result->inliers.size()) << std::endl;
 
         std::vector<FeatureObservation> obs = BuildObservations(
-            match.train_frame, pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);
+            match.frame2, pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);
 
-        SceneNode node2(match.train_frame, pose_result->pose);
+        SceneNode node2(match.frame2, pose_result->pose);
         node2.AddObservations(obs);
 
         const auto &[features_2_idxs, novel_pts3d] = TriangulateNovelFeatures(

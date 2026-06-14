@@ -34,8 +34,8 @@ namespace algo
                 })
                 | std::views::transform([](const KnnMatches &matches) -> FeatureMatch { 
                     auto good_match = matches.front();
-                    return FeatureMatch{.feature_query_idx = good_match.queryIdx,
-                                        .feature_train_idx = good_match.trainIdx,
+                    return FeatureMatch{.feature_1_idx = good_match.queryIdx,
+                                        .feature_2_idx = good_match.trainIdx,
                                         .distance = good_match.distance};
                 })
                 | std::ranges::to<std::vector<FeatureMatch>>();

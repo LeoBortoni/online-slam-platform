@@ -48,11 +48,11 @@ namespace algo
 
         for (const auto &match : matches)
         {
-            auto it_q = std::ranges::find(camera_path, match.query_frame, &std::pair<FrameID, CameraPose>::first);
-            auto it_t = std::ranges::find(camera_path, match.train_frame, &std::pair<FrameID, CameraPose>::first);
+            auto it_q = std::ranges::find(camera_path, match.frame1, &std::pair<FrameID, CameraPose>::first);
+            auto it_t = std::ranges::find(camera_path, match.frame2, &std::pair<FrameID, CameraPose>::first);
 
-            auto fd_q_it = std::ranges::find(frame_data, match.query_frame, &algo::FrameData::id);
-            auto fd_t_it = std::ranges::find(frame_data, match.train_frame, &algo::FrameData::id);
+            auto fd_q_it = std::ranges::find(frame_data, match.frame1, &algo::FrameData::id);
+            auto fd_t_it = std::ranges::find(frame_data, match.frame2, &algo::FrameData::id);
 
             if (it_q == camera_path.end() || it_t == camera_path.end() || fd_q_it == frame_data.end() || fd_t_it == frame_data.end())
             {
@@ -68,8 +68,8 @@ namespace algo
 
             for (const auto &fm : match.features_match)
             {
-                algo::FeaturePoint pt1_raw = fd_q_it->frame_features.feature_pts[fm.feature_query_idx];
-                algo::FeaturePoint pt2_raw = fd_t_it->frame_features.feature_pts[fm.feature_train_idx];
+                algo::FeaturePoint pt1_raw = fd_q_it->frame_features.feature_pts[fm.feature_1_idx];
+                algo::FeaturePoint pt2_raw = fd_t_it->frame_features.feature_pts[fm.feature_2_idx];
 
                 Eigen::Vector2d pt1(pt1_raw.x, pt1_raw.y);
                 Eigen::Vector2d pt2(pt2_raw.x, pt2_raw.y);

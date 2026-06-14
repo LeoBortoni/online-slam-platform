@@ -67,7 +67,7 @@ namespace algo
 
         LogNodeReprojectionError(intrinsics, first_node_result->node, &track_repo_);
 
-        auto second_match_it = std::ranges::find(frames_match, first_node_result->node.Id(), &FrameMatch::query_frame);
+        auto second_match_it = std::ranges::find(frames_match, first_node_result->node.Id(), &FrameMatch::frame1);
         if (second_match_it == frames_match.end())
         {
             return std::move(graph);
@@ -82,11 +82,11 @@ namespace algo
         if (!sequence_result.completed)
         {
             size_t abort_index = static_cast<size_t>(std::distance(remaining_matches.begin(), sequence_result.stopped_it));
-            FrameID failed_query_id = sequence_result.stopped_it->query_frame;
-            FrameID failed_train_id = sequence_result.stopped_it->train_frame;
+            FrameID failed_id1 = sequence_result.stopped_it->frame1;
+            FrameID failed_id2 = sequence_result.stopped_it->frame2;
 
-            std::cout << fmt::format("[VideoReconstructor] Warning: Graph sequence aborted prematurely at remaining match index {} (Query Frame: {}, Train Frame: {}).",
-                                     abort_index, failed_query_id, failed_train_id)
+            std::cout << fmt::format("[VideoReconstructor] Warning: Graph sequence aborted prematurely at remaining match index {} (Frame1: {}, Frame2: {}).",
+                                     abort_index, failed_id1, failed_id2)
                       << std::endl;
         }
 

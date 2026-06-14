@@ -14,9 +14,9 @@ namespace algo
     {
         std::pair<FrameID, FrameID> FrameDataIndicesFromMatch(const FrameMatch &match, std::span<const FrameData> fds)
         {
-            auto it1 = std::ranges::find(fds, match.query_frame, &FrameData::id);
+            auto it1 = std::ranges::find(fds, match.frame1, &FrameData::id);
             assert(it1 != fds.end());
-            auto it2 = std::ranges::find(std::next(it1), fds.end(), match.train_frame, &FrameData::id);
+            auto it2 = std::ranges::find(std::next(it1), fds.end(), match.frame2, &FrameData::id);
             assert(it2 != fds.end());
             return std::make_pair(std::distance(fds.begin(), it1), std::distance(fds.begin(), it2));
         }

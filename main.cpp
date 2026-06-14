@@ -18,7 +18,7 @@
 #include "visualizer/video_matches.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "services/serializer.h"
-#include "algo/load_simulator.h"
+#include "services/load_simulator.h"
 #include "algo/metrics/epipolar_error.h"
 
 std::filesystem::path GetExePath()

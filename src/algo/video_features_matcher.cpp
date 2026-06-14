@@ -29,8 +29,8 @@ namespace algo
 
             for (const FeatureMatch &m : raw_matches)
             {
-                pts1.emplace_back(kp1[m.feature_query_idx].x, kp1[m.feature_query_idx].y);
-                pts2.emplace_back(kp2[m.feature_train_idx].x, kp2[m.feature_train_idx].y);
+                pts1.emplace_back(kp1[m.feature_1_idx].x, kp1[m.feature_1_idx].y);
+                pts2.emplace_back(kp2[m.feature_2_idx].x, kp2[m.feature_2_idx].y);
             }
 
             std::vector<uchar> inlier_mask;
@@ -107,8 +107,8 @@ namespace algo
             std::vector<FeatureMatch> filtered_fm = FilterMatchesByEpipolarGeometry(fd1.frame_features.feature_pts, fd2.frame_features.feature_pts, fm);
 
             feature_matches.emplace_back(
-                FrameMatch{.query_frame = fd1.id,
-                           .train_frame = fd2.id,
+                FrameMatch{.frame1 = fd1.id,
+                           .frame2 = fd2.id,
                            .features_match = std::move(filtered_fm)});
         }
 

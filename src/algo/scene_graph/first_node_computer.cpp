@@ -18,9 +18,9 @@ namespace algo
             FrameID next = frames_data[i + 1].id;
             FrameMatch match = frames_match[i];
 
-            if (match.query_frame != curr || match.train_frame != next)
+            if (match.frame1 != curr || match.frame2 != next)
             {
-                std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.query_frame, match.train_frame) << std::endl;
+                std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.frame1, match.frame2) << std::endl;
             }
 
             std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}, with {} matches", curr, next, match.features_match.size()) << std::endl;

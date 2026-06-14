@@ -27,11 +27,11 @@ namespace algo
         {
             const auto &match = matches[i];
 
-            pts1(0, i) = query_pts[match.feature_query_idx].x;
-            pts1(1, i) = query_pts[match.feature_query_idx].y;
+            pts1(0, i) = query_pts[match.feature_1_idx].x;
+            pts1(1, i) = query_pts[match.feature_1_idx].y;
 
-            pts2(0, i) = train_pts[match.feature_train_idx].x;
-            pts2(1, i) = train_pts[match.feature_train_idx].y;
+            pts2(0, i) = train_pts[match.feature_2_idx].x;
+            pts2(1, i) = train_pts[match.feature_2_idx].y;
         }
 
         return MatchedCoordinates{std::move(pts1), std::move(pts2)};
