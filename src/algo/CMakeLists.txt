@@ -53,6 +53,7 @@ add_library(algo
     video_reconstructor.h
     fetch_image_features.h
     log_node_error.h
+    frames_observation.h
     )
 
 target_link_libraries(

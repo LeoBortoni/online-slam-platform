@@ -75,14 +75,4 @@ namespace algo
         Eigen::Vector3d pt3d;
         Descriptor representative_descriptor;
     };
-
-    struct FramesObsevation
-    {
-        FrameID frame1_id;
-        FrameID frame2_id;
-        Eigen::Matrix2Xd pts2d_1;
-        Eigen::Matrix2Xd pts2d_2;
-        Descriptor d1;
-        Descriptor d2;
-    };
 }

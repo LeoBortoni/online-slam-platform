@@ -3,41 +3,44 @@
 #include <limits>
 #include <algorithm>
 
-#include <algo/scene_graph/first_node_computer.h>
+#include "algo/scene_graph/first_node_computer.h"
 
 namespace algo
 {
-    std::optional<FirstNodeComputer::Result> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
-                                                                            const std::vector<FrameData> &frames_data,
-                                                                            const std::vector<FrameMatch> &frames_match)
+    std::optional<SceneNode> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
+                                                            const std::vector<FramesObsevation> &frames_observation)
     {
-        size_t i = 0;
-        do
+        for (const auto &obs : frames_observation)
         {
-            FrameID curr = frames_data[i].id;
-            FrameID next = frames_data[i + 1].id;
-            FrameMatch match = frames_match[i];
+            auto curr = obs.frame1_id;
+            auto next = obs.frame2_id;
 
-            if (match.frame1 != curr || match.frame2 != next)
-            {
-                std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.frame1, match.frame2) << std::endl;
-            }
+            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}, with {} matches", curr, next, obs.pts2d_1.cols()) << std::endl;
 
-            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}, with {} matches", curr, next, match.features_match.size()) << std::endl;
+            auto initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, obs);
 
-            std::optional<GeometryInitializer::Result> initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, frames_data[i], frames_data[i + 1], frames_match[i]);
-            size_t min_3d_pts_number = 80;
-            if (initial_geometry.has_value() && initial_geometry->pts_3d.cols() >= min_3d_pts_number)
+            if (initial_geometry.has_value() && initial_geometry->pts_3d.cols() >= min_number_3dpts_)
             {
                 std::cout << fmt::format("[FirstNodeComputer] First node with 3D pts: {}", initial_geometry->pts_3d.cols()) << std::endl;
-                return FirstNodeComputer::Result{
-                    .node = SceneNode(next, std::move(initial_geometry->relative_pose)),
-                    .pts3d = std::move(initial_geometry->pts_3d),
-                    .inliers_img_features = std::move(initial_geometry->inliers_img_features)};
-            }
 
-            i++;
-        } while (i < frames_data.size());
+                auto node = SceneNode(next, std::move(initial_geometry->relative_pose));
+                auto inliers = initial_geometry->inliers_img_features;
+                auto inlier_descriptors = Descriptors(obs.d2.rows(), inliers.size());
+
+                for (auto i = size_t{0}; i < inliers.size(); ++i)
+                {
+                    inlier_descriptors.col(i) = obs.d2.col(inliers[i]);
+                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d.col(i), inlier_descriptors.col(i));
+                    FeatureObservation feature_obs{
+                        .frame_id = node.Id(),
+                        .track_id = track_id,
+                        .pt2d = obs.pts2d_2.col(inliers[i])};
+                    node.AddObservation(feature_obs);
+                }
+
+                return node;
+            }
+        }
 
         return std::nullopt;
     }

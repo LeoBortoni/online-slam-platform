@@ -1,29 +1,30 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 #include "algo/core.h"
 #include "algo/odometry/geometry_initializer.h"
+#include "algo/scene_graph/scene_node.h"
+#include "algo/track/track_repository.h"
+#include "algo/frames_observation.h"
 
 namespace algo
 {
     class FirstNodeComputer
     {
     public:
-        struct Result
-        {
-            SceneNode node;
-            Eigen::Matrix3Xd pts3d;
-            std::vector<size_t> inliers_img_features;
-        };
+        FirstNodeComputer(GeometryInitializer &geometry_initializer, TrackRepository &track_repo, size_t min_number_3dpts = 80)
+            : geometry_initializer_(geometry_initializer),
+              track_repo_(track_repo),
+              min_number_3dpts_(min_number_3dpts) {}
 
-        FirstNodeComputer(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
-
-        std::optional<Result> ComputeNode(const Intrinsics &intrinsics,
-                                          const std::vector<FrameData> &frames_data,
-                                          const std::vector<FrameMatch> &descriptor_matches);
+        std::optional<SceneNode> ComputeNode(const Intrinsics &intrinsics,
+                                             const std::vector<FramesObsevation> &frames_observation);
 
     private:
         GeometryInitializer &geometry_initializer_;
+        TrackRepository &track_repo_;
+        size_t min_number_3dpts_;
     };
 }

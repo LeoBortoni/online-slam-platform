@@ -4,86 +4,59 @@
 #include <iostream>
 #include <ranges>
 #include <algorithm>
+#include <span>
 
 #include <fmt/format.h>
 
 #include "algo/atlas.h"
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/metrics/reproj_error.h"
-#include "algo/fetch_image_features.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "algo/log_node_error.h"
+#include "algo/core.h"
 
 namespace algo
 {
-    namespace
-    {
-        void RegisterFirstNodeTracks(SceneNode &node,
-                                     const Eigen::Matrix3Xd &pts3d,
-                                     const std::vector<FeatureIdx> &inliers,
-                                     const std::vector<FrameData> &frames_data,
-                                     TrackRepository &track_repo)
-        {
-            ImgPointsAndDescriptors img_features = FetchImageFeatures(node.Id(), frames_data, inliers).value();
-            std::vector<TrackID> track_ids = track_repo.RegisterTracks(pts3d, img_features.descriptors);
-
-            for (size_t i = 0; i < track_ids.size(); i++)
-            {
-                FeatureObservation obs;
-                obs.track_id = track_ids[i];
-                obs.pt2d = img_features.pts2d.col(i);
-                obs.frame_id = node.Id();
-                obs.frame_feature_idx = inliers[i];
-                node.AddObservation(obs);
-            }
-        }
-    }
-
     std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error>
     VideoReconstructor::Reconstruct(const Intrinsics &intrinsics,
-                                    const std::vector<FrameData> &frames_data,
-                                    const std::vector<FrameMatch> &frames_match)
+                                    const std::vector<FramesObsevation> &observations)
     {
-        if (frames_data.size() < 2 || frames_match.size() < 2 || (frames_match.size() + 1) != frames_data.size())
+        if (observations.empty())
         {
-            std::cout << fmt::format("[VideoReconstructor] FrameData[] size: {}, FrameMatch[] size: {}", frames_data.size(), frames_match.size()) << std::endl;
+            std::cout << "[VideoReconstructor] Observations array is empty." << std::endl;
             return std::unexpected(Error::KImpossibleToInitialize);
         }
 
-        auto first_node_result = first_node_computer_.ComputeNode(intrinsics, frames_data, frames_match);
+        auto first_node_result = first_node_computer_.ComputeNode(intrinsics, observations);
+
         if (!first_node_result.has_value())
         {
             return std::unexpected(Error::KImpossibleToInitialize);
         }
 
-        RegisterFirstNodeTracks(first_node_result->node,
-                                first_node_result->pts3d,
-                                first_node_result->inliers_img_features,
-                                frames_data,
-                                track_repo_);
+        auto graph = graph_factory_.Create();
+        graph->AddNode(first_node_result.value());
 
-        std::unique_ptr<SceneGraph> graph = graph_factory_.Create();
-        graph->AddNode(first_node_result->node);
+        LogNodeReprojectionError(intrinsics, first_node_result.value(), &track_repo_);
 
-        LogNodeReprojectionError(intrinsics, first_node_result->node, &track_repo_);
+        auto second_match_it = std::ranges::find(observations, first_node_result.value().Id(), &FramesObsevation::frame1_id);
 
-        auto second_match_it = std::ranges::find(frames_match, first_node_result->node.Id(), &FrameMatch::frame1);
-        if (second_match_it == frames_match.end())
+        if (second_match_it == observations.end())
         {
             return std::move(graph);
         }
-        std::span<const FrameMatch> remaining_matches(second_match_it, frames_match.end());
 
-        GraphSequencer::SequenceResult sequence_result = graph_sequencer_.BuildGraphSequence(
+        auto remaining_matches = std::span<const FramesObsevation>(second_match_it, observations.end());
+
+        auto sequence_result = graph_sequencer_.BuildGraphSequence(
             remaining_matches,
-            frames_data,
             graph.get());
 
         if (!sequence_result.completed)
         {
-            size_t abort_index = static_cast<size_t>(std::distance(remaining_matches.begin(), sequence_result.stopped_it));
-            FrameID failed_id1 = sequence_result.stopped_it->frame1;
-            FrameID failed_id2 = sequence_result.stopped_it->frame2;
+            auto abort_index = static_cast<size_t>(std::distance(remaining_matches.begin(), sequence_result.stopped_it));
+            auto failed_id1 = sequence_result.stopped_it->frame1_id;
+            auto failed_id2 = sequence_result.stopped_it->frame2_id;
 
             std::cout << fmt::format("[VideoReconstructor] Warning: Graph sequence aborted prematurely at remaining match index {} (Frame1: {}, Frame2: {}).",
                                      abort_index, failed_id1, failed_id2)

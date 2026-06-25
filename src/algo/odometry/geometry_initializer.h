@@ -7,6 +7,7 @@
 #include "algo/odometry/triangulator.h"
 #include "algo/atlas.h"
 #include "algo/points_from_matches.h"
+#include "algo/frames_observation.h"
 
 namespace algo
 {
@@ -27,9 +28,7 @@ namespace algo
                                                                                     triangulation_filter_(triangulation_filter) {};
 
         std::optional<Result> EstimateRelativeGeometry(const Intrinsics &intrinsics,
-                                                       const FrameData &frame1,
-                                                       const FrameData &frame2,
-                                                       const FrameMatch &matches);
+                                                       const FramesObsevation &frames_observation);
 
     private:
         PoseGuesser &pose_guesser_;

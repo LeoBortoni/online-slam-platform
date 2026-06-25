@@ -6,6 +6,8 @@
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_sequencer.h"
+#include "algo/core.h"
+#include "algo/frames_observation.h"
 
 namespace algo
 {
@@ -28,8 +30,7 @@ namespace algo
                                                           track_repo_(track_repo) {}
 
         std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error> Reconstruct(const Intrinsics &intrinsics,
-                                                                                          const std::vector<FrameData> &frames_data,
-                                                                                          const std::vector<FrameMatch> &frames_match);
+                                                                                          const std::vector<FramesObsevation> &observations);
 
     private:
         FirstNodeComputer &first_node_computer_;

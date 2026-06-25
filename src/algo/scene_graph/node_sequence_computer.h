@@ -1,35 +1,28 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
 #include "algo/odometry/geometry_initializer.h"
 #include "algo/odometry/pnp.h"
+#include "algo/track/track_repository.h"
 
 namespace algo
 {
     class NodeSequenceComputer
     {
     public:
-        struct Result
-        {
-            SceneNode node;
-            std::vector<FeatureIdx> features_indexes;
-            Eigen::Matrix3Xd pts3d;
-        };
-
         NodeSequenceComputer(const Intrinsics &intrinsics,
                              PnPSolver &pnp_solver,
                              Triangulator &triangulator,
-                             ConsistenceTriangulationFilter &triangulation_filter);
+                             ConsistenceTriangulationFilter &triangulation_filter,
+                             TrackRepository &track_repo);
 
-        std::optional<Result> Next(const SceneNode &node1,
-                                   const ImageFeatures &img_features1,
-                                   const ImageFeatures &img_features2,
-                                   const FrameMatch &match,
-                                   const std::vector<Track> &node_1_tracks) const;
+        std::optional<SceneNode> Next(const SceneNode &node1,
+                                      const FramesObsevation &obs);
 
     private:
         struct CameraPoseResult
@@ -44,21 +37,21 @@ namespace algo
 
         struct TriangulationResult
         {
-            std::vector<FeatureIdx> features_2_idxs;
+            std::vector<size_t> inlier_indices;
             Eigen::Matrix3Xd novel_pts3d;
         };
 
         TriangulationResult TriangulateNovelFeatures(
-            const CameraPose &node1,
-            const CameraPose &node2,
-            const ImageFeatures &img_features1,
-            const ImageFeatures &img_features2,
-            const std::vector<FeatureMatch> &unknown_matches) const;
+            const CameraPose &pose_node1,
+            const CameraPose &pose_node2,
+            const Eigen::Matrix2Xd &unknown_pts1,
+            const Eigen::Matrix2Xd &unknown_pts2) const;
 
     private:
         const Intrinsics intrinsics_;
         PnPSolver &pnp_solver_;
         Triangulator &triangulator_;
         ConsistenceTriangulationFilter &triangulation_filter_;
+        TrackRepository &track_repo_;
     };
 }

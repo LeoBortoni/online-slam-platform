@@ -1,3 +1,5 @@
+#include "algo/scene_graph/node_sequence_computer.h"
+
 #include <fmt/format.h>
 #include <algorithm>
 #include <cassert>
@@ -5,116 +7,60 @@
 #include <utility>
 
 #include "algo/scene_graph/scene_node.h"
-#include "algo/scene_graph/node_sequence_computer.h"
-#include "algo/points_from_matches.h"
 
 namespace algo
 {
     namespace
     {
-        struct KnownMatches
+        struct Matches
         {
-            Eigen::Matrix3Xd pts3d;
-            Eigen::Matrix2Xd pts2d;
-            std::vector<TrackID> track_ids;
-            std::vector<FeatureIdx> train_indices;
+            std::vector<size_t> known_match_idxs;
+            std::vector<TrackID> known_track_id;
+            std::vector<size_t> unknown_match_idxs;
         };
 
-        struct UnknownMatches
+        Matches ParseMatches(const SceneNode &node,
+                             const FramesObsevation &obs)
         {
-            std::vector<FeatureMatch> matches;
-        };
+            const size_t max_possible_matches = obs.pts2d_1.cols();
+            Matches parsed_matches;
+            parsed_matches.unknown_match_idxs.reserve(max_possible_matches);
+            parsed_matches.known_match_idxs.reserve(max_possible_matches);
+            parsed_matches.known_track_id.reserve(max_possible_matches);
 
-        std::pair<KnownMatches, UnknownMatches> ParseMatches(const SceneNode &node,
-                                                             const std::vector<FeatureMatch> &matches,
-                                                             const std::vector<Track> &tracks,
-                                                             const ImageFeatures &img_features2)
-        {
-            const size_t max_possible_matches = matches.size();
+            const std::vector<FeatureObservation> &node_observations = node.GetObservations();
 
-            Eigen::Matrix3Xd known_pts3d(3, max_possible_matches);
-            Eigen::Matrix2Xd known_pts2d(2, max_possible_matches);
-
-            std::vector<TrackID> known_track_ids;
-            std::vector<FeatureIdx> known_train_indices;
-            std::vector<FeatureMatch> unknown_matches;
-
-            known_track_ids.reserve(max_possible_matches);
-            known_train_indices.reserve(max_possible_matches);
-            unknown_matches.reserve(max_possible_matches);
-
-            size_t known_count = 0;
-
-            for (const FeatureMatch &m : matches)
+            for (size_t i = 0; i < max_possible_matches; ++i)
             {
-                auto it = std::ranges::find(node.GetObservations(), m.feature_1_idx, &FeatureObservation::frame_feature_idx);
+                Eigen::Vector2d pt1 = obs.pts2d_1.col(i);
+                auto it = std::ranges::find_if(node_observations, [&](const FeatureObservation &o)
+                                               { return (o.pt2d - pt1).norm() < 1e-6; });
 
-                if (it != node.GetObservations().end())
+                if (it != node_observations.end())
                 {
-                    size_t track_idx = static_cast<size_t>(std::distance(node.GetObservations().begin(), it));
-                    const Track &track = tracks[track_idx];
-
-                    known_track_ids.push_back(track.id);
-                    known_pts3d.col(known_count) = track.pt3d;
-
-                    FeatureIdx train_idx = static_cast<FeatureIdx>(m.feature_2_idx);
-                    known_train_indices.push_back(train_idx);
-
-                    known_pts2d(0, known_count) = img_features2.feature_pts[train_idx].x;
-                    known_pts2d(1, known_count) = img_features2.feature_pts[train_idx].y;
-
-                    known_count++;
+                    parsed_matches.known_match_idxs.push_back(i);
+                    parsed_matches.known_track_id.push_back(it->track_id);
                 }
                 else
                 {
-                    unknown_matches.push_back(m);
+                    parsed_matches.unknown_match_idxs.push_back(i);
                 }
             }
 
-            known_pts3d.conservativeResize(3, known_count);
-            known_pts2d.conservativeResize(2, known_count);
-
-            KnownMatches known{std::move(known_pts3d), std::move(known_pts2d), std::move(known_track_ids), std::move(known_train_indices)};
-            UnknownMatches unknown{std::move(unknown_matches)};
-
-            return std::make_pair(std::move(known), std::move(unknown));
-        }
-
-        std::vector<FeatureObservation> BuildObservations(FrameID frame_id,
-                                                          const std::vector<size_t> &inliers,
-                                                          const std::vector<FeatureIdx> &train_indices,
-                                                          const std::vector<TrackID> &track_ids,
-                                                          const ImageFeatures &img_features)
-        {
-            std::vector<FeatureObservation> observations;
-            observations.reserve(inliers.size());
-
-            for (size_t inlier_idx : inliers)
-            {
-                FeatureIdx train_idx = train_indices[inlier_idx];
-
-                FeatureObservation obs;
-                obs.frame_id = frame_id;
-                obs.track_id = track_ids[inlier_idx];
-                obs.frame_feature_idx = train_idx;
-                obs.pt2d = Eigen::Vector2d(img_features.feature_pts[train_idx].x,
-                                           img_features.feature_pts[train_idx].y);
-
-                observations.push_back(obs);
-            }
-
-            return observations;
+            return parsed_matches;
         }
     }
 
     NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
                                                PnPSolver &pnp_solver,
                                                Triangulator &triangulator,
-                                               ConsistenceTriangulationFilter &triangulation_filter)
+                                               ConsistenceTriangulationFilter &triangulation_filter,
+                                               TrackRepository &track_repo)
         : intrinsics_(intrinsics),
           pnp_solver_(pnp_solver),
           triangulator_(triangulator),
-          triangulation_filter_(triangulation_filter)
+          triangulation_filter_(triangulation_filter),
+          track_repo_(track_repo)
     {
     }
 
@@ -142,77 +88,111 @@ namespace algo
     NodeSequenceComputer::TriangulationResult NodeSequenceComputer::TriangulateNovelFeatures(
         const CameraPose &pose_node1,
         const CameraPose &pose_node2,
-        const ImageFeatures &img_features1,
-        const ImageFeatures &img_features2,
-        const std::vector<FeatureMatch> &unknown_matches) const
+        const Eigen::Matrix2Xd &unknown_pts1,
+        const Eigen::Matrix2Xd &unknown_pts2) const
     {
-        if (unknown_matches.empty())
+        if (unknown_pts1.cols() == 0)
         {
-            return TriangulationResult{std::vector<FeatureIdx>(), Eigen::Matrix3Xd(3, 0)};
+            return TriangulationResult{std::vector<size_t>(), Eigen::Matrix3Xd(3, 0)};
         }
 
-        MatchedCoordinates unknown_pts = Points2DFromMatches(img_features1.feature_pts, img_features2.feature_pts, unknown_matches);
-
         std::optional<Eigen::Matrix3Xd> novel_pts3d = triangulator_.GetPts3D(
-            intrinsics_, pose_node1, pose_node2, unknown_pts.query_pts, unknown_pts.train_pts);
+            intrinsics_, pose_node1, pose_node2, unknown_pts1, unknown_pts2);
 
         if (!novel_pts3d)
         {
-            return TriangulationResult{std::vector<FeatureIdx>(), Eigen::Matrix3Xd(3, 0)};
+            return TriangulationResult{std::vector<size_t>(), Eigen::Matrix3Xd(3, 0)};
         }
 
         std::vector<size_t> triangulation_inliers = triangulation_filter_.GetFilter(
-            intrinsics_, pose_node1, pose_node2, unknown_pts.query_pts, unknown_pts.train_pts, novel_pts3d.value());
+            intrinsics_, pose_node1, pose_node2, unknown_pts1, unknown_pts2, novel_pts3d.value());
 
-        std::vector<FeatureIdx> novel_features_2_idxs;
-        novel_features_2_idxs.reserve(triangulation_inliers.size());
-        for (size_t local_idx : triangulation_inliers)
-        {
-            novel_features_2_idxs.push_back(
-                static_cast<FeatureIdx>(unknown_matches[local_idx].feature_2_idx));
-        }
+        Eigen::Matrix3Xd filtered_novel_pts = novel_pts3d.value()(Eigen::all, triangulation_inliers);
 
         return TriangulationResult{
-            std::move(novel_features_2_idxs),
-            novel_pts3d.value()(Eigen::all, triangulation_inliers)};
+            std::move(triangulation_inliers),
+            std::move(filtered_novel_pts)};
     }
 
-    std::optional<NodeSequenceComputer::Result> NodeSequenceComputer::Next(
+    std::optional<SceneNode> NodeSequenceComputer::Next(
         const SceneNode &node1,
-        const ImageFeatures &img_features1,
-        const ImageFeatures &img_features2,
-        const FrameMatch &match,
-        const std::vector<Track> &node_1_tracks) const
+        const FramesObsevation &obs)
     {
-        std::cout << fmt::format("[NodeSequenceComputer] Input Node1 Tracks: {}", node_1_tracks.size()) << std::endl;
-        std::cout << fmt::format("[NodeSequenceComputer] Input Match Feature Count: {}", match.features_match.size()) << std::endl;
-        const auto &[known_matches_data, unknown_matches] = ParseMatches(node1, match.features_match, node_1_tracks, img_features2);
+        std::cout << fmt::format("[NodeSequenceComputer] Input Match Feature Count: {}", obs.pts2d_1.cols()) << std::endl;
 
-        std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", known_matches_data.track_ids.size()) << std::endl;
+        const Matches parsed_matches = ParseMatches(node1, obs);
+
+        Eigen::Matrix2Xd known_pts2d_1 = obs.pts2d_1(Eigen::all, parsed_matches.known_match_idxs);
+        Eigen::Matrix2Xd known_pts2d_2 = obs.pts2d_2(Eigen::all, parsed_matches.known_match_idxs);
+        Eigen::Matrix3Xd known_pts3d(3, parsed_matches.known_track_id.size());
+
+        for (size_t i = 0; i < parsed_matches.known_track_id.size(); ++i)
+        {
+            TrackID id = parsed_matches.known_track_id[i];
+            known_pts3d.col(i) = track_repo_.GetTrack(id).pt3d;
+        }
+
+        std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", parsed_matches.known_match_idxs.size()) << std::endl;
 
         std::optional<CameraPoseResult> pose_result = ComputeCameraPose(
-            known_matches_data.pts2d,
-            known_matches_data.pts3d);
+            known_pts2d_2,
+            known_pts3d);
 
         if (!pose_result)
         {
             return std::nullopt;
         }
 
-        std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers returned by RANSAC: {}", pose_result->inliers.size()) << std::endl;
+        std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers result: {}", pose_result->inliers.size()) << std::endl;
 
-        std::vector<FeatureObservation> obs = BuildObservations(
-            match.frame2, pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);
+        SceneNode node2(obs.frame2_id, pose_result->pose);
 
-        SceneNode node2(match.frame2, pose_result->pose);
-        node2.AddObservations(obs);
+        for (size_t inlier_idx : pose_result->inliers)
+        {
+            FeatureObservation f_obs;
+            f_obs.frame_id = obs.frame2_id;
+            f_obs.track_id = parsed_matches.known_track_id[inlier_idx];
+            f_obs.pt2d = known_pts2d_2.col(inlier_idx);
+            node2.AddObservation(f_obs);
+        }
 
-        const auto &[features_2_idxs, novel_pts3d] = TriangulateNovelFeatures(
-            node1.camera_pose, node2.camera_pose, img_features1, img_features2, unknown_matches.matches);
+        Eigen::Matrix2Xd unknown_pts1 = obs.pts2d_1(Eigen::all, parsed_matches.unknown_match_idxs);
+        Eigen::Matrix2Xd unknown_pts2 = obs.pts2d_2(Eigen::all, parsed_matches.unknown_match_idxs);
 
-        return Result{
-            std::move(node2),
-            std::move(features_2_idxs),
-            std::move(novel_pts3d)};
+        const TriangulationResult triangulation_result = TriangulateNovelFeatures(
+            node1.camera_pose, node2.camera_pose, unknown_pts1, unknown_pts2);
+
+        const Eigen::Matrix3Xd &novel_pts3d = triangulation_result.novel_pts3d;
+
+        if (novel_pts3d.cols() > 0)
+        {
+            std::vector<size_t> features_2_idxs;
+            features_2_idxs.reserve(triangulation_result.inlier_indices.size());
+
+            for (size_t local_idx : triangulation_result.inlier_indices)
+            {
+                features_2_idxs.push_back(parsed_matches.unknown_match_idxs[local_idx]);
+            }
+
+            Descriptors inlier_descriptors(obs.d2.rows(), features_2_idxs.size());
+
+            for (size_t i = 0; i < features_2_idxs.size(); ++i)
+            {
+                inlier_descriptors.col(i) = obs.d2.col(features_2_idxs[i]);
+            }
+
+            std::vector<TrackID> track_ids = track_repo_.RegisterTracks(novel_pts3d, inlier_descriptors);
+
+            for (size_t i = 0; i < track_ids.size(); i++)
+            {
+                FeatureObservation f_obs;
+                f_obs.frame_id = obs.frame2_id;
+                f_obs.track_id = track_ids[i];
+                f_obs.pt2d = obs.pts2d_2.col(features_2_idxs[i]);
+                node2.AddObservation(f_obs);
+            }
+        }
+
+        return node2;
     }
 }

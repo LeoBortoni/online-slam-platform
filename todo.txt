@@ -9,3 +9,5 @@ tune matcher parameters
 add bundle adjusment
 add loopclosure when light is dark
 implement the feature detector based on optical flow and localized match (perhaps need to refact video processor for that.)
+classe intrinsics, refact, attribute responsabilities to it.
+add descriptor update

@@ -13,7 +13,7 @@ namespace algo
     public:
         struct SequenceResult
         {
-            std::span<const FrameMatch>::iterator stopped_it;
+            std::span<const FramesObsevation>::iterator stopped_it;
             bool completed;
         };
 
@@ -22,9 +22,7 @@ namespace algo
               intrinsics_(intrinsics),
               track_repo_(track_repo) {}
 
-        SequenceResult BuildGraphSequence(std::span<const FrameMatch> matches,
-                                          std::span<const FrameData> frames_data,
-                                          SceneGraph *graph);
+        SequenceResult BuildGraphSequence(std::span<const FramesObsevation> matches, SceneGraph *graph);
 
     private:
         const Intrinsics intrinsics_;

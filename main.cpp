@@ -20,6 +20,7 @@
 #include "services/serializer.h"
 #include "services/load_simulator.h"
 #include "algo/metrics/epipolar_error.h"
+#include "algo/frames_observation.h"
 
 std::filesystem::path GetExePath()
 {
@@ -90,18 +91,18 @@ int main(int argc, char *argv[])
     algo::Triangulator triangulator;
     algo::ConsistenceTriangulationFilter triangulation_filter;
     algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
-    algo::FirstNodeComputer first_node_computer(geometry_initializer);
-    algo::PnPSolver pnp_solver;
-    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter);
     std::unique_ptr<algo::Atlas> atlas_ptr = std::make_unique<algo::Atlas>();
     algo::TrackRepository track_repo(atlas_ptr.get());
+    algo::FirstNodeComputer first_node_computer(geometry_initializer, track_repo);
+    algo::PnPSolver pnp_solver;
+    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_repo);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
 
     std::cout << "Enter" << std::endl;
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
     auto [sim_frame_data, sim_frames_match] = algo::LoadSimulatorData(sim_features, 5);
-    auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
+    auto res2 = video_reconstructor.Reconstruct(intrinsics, algo::ToFramesObservation(video_frame_data, video_frames_match));
     std::cout << "Out" << std::endl;
     visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
 
@@ -110,7 +111,6 @@ int main(int argc, char *argv[])
     auto output_features_detected = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "detected_features.json").string();
     services::SerializeGraph(res2.value().get(), output_graph);
     services::SerializeMatchedFeatures(video_frame_data, video_frames_match, output_features_match);
-
     services::SerializeDetectedFeatures(video_frame_data, output_features_detected);
 
     return 0;

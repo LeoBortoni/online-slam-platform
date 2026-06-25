@@ -1,0 +1,957 @@
+diff --git a/main.cpp b/main.cpp
+index e95b807..19ef2e8 100644
+--- a/main.cpp
++++ b/main.cpp
+@@ -20,6 +20,7 @@
+ #include "services/serializer.h"
+ #include "services/load_simulator.h"
+ #include "algo/metrics/epipolar_error.h"
++#include "algo/frames_observation.h"
+ 
+ std::filesystem::path GetExePath()
+ {
+@@ -90,18 +91,18 @@ int main(int argc, char *argv[])
+     algo::Triangulator triangulator;
+     algo::ConsistenceTriangulationFilter triangulation_filter;
+     algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
+-    algo::FirstNodeComputer first_node_computer(geometry_initializer);
+-    algo::PnPSolver pnp_solver;
+-    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter);
+     std::unique_ptr<algo::Atlas> atlas_ptr = std::make_unique<algo::Atlas>();
+     algo::TrackRepository track_repo(atlas_ptr.get());
++    algo::FirstNodeComputer first_node_computer(geometry_initializer, track_repo);
++    algo::PnPSolver pnp_solver;
++    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_repo);
+     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
+     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
+ 
+     std::cout << "Enter" << std::endl;
+     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
+     auto [sim_frame_data, sim_frames_match] = algo::LoadSimulatorData(sim_features, 5);
+-    auto res2 = video_reconstructor.Reconstruct(intrinsics, video_frame_data, video_frames_match);
++    auto res2 = video_reconstructor.Reconstruct(intrinsics, algo::ToFramesObservation(video_frame_data, video_frames_match));
+     std::cout << "Out" << std::endl;
+     visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
+ 
+@@ -110,7 +111,6 @@ int main(int argc, char *argv[])
+     auto output_features_detected = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "detected_features.json").string();
+     services::SerializeGraph(res2.value().get(), output_graph);
+     services::SerializeMatchedFeatures(video_frame_data, video_frames_match, output_features_match);
+-
+     services::SerializeDetectedFeatures(video_frame_data, output_features_detected);
+ 
+     return 0;
+diff --git a/src/algo/CMakeLists.txt b/src/algo/CMakeLists.txt
+index faa09bc..8a24dfc 100644
+--- a/src/algo/CMakeLists.txt
++++ b/src/algo/CMakeLists.txt
+@@ -53,6 +53,7 @@ add_library(algo
+     video_reconstructor.h
+     fetch_image_features.h
+     log_node_error.h
++    frames_observation.h
+     )
+ 
+ target_link_libraries(
+diff --git a/src/algo/core.h b/src/algo/core.h
+index 95e1aca..3a2be0a 100644
+--- a/src/algo/core.h
++++ b/src/algo/core.h
+@@ -75,14 +75,4 @@ namespace algo
+         Eigen::Vector3d pt3d;
+         Descriptor representative_descriptor;
+     };
+-
+-    struct FramesObsevation
+-    {
+-        FrameID frame1_id;
+-        FrameID frame2_id;
+-        Eigen::Matrix2Xd pts2d_1;
+-        Eigen::Matrix2Xd pts2d_2;
+-        Descriptor d1;
+-        Descriptor d2;
+-    };
+ }
+\ No newline at end of file
+diff --git a/src/algo/odometry/geometry_initializer.cpp b/src/algo/odometry/geometry_initializer.cpp
+index dee3a2c..50de650 100644
+--- a/src/algo/odometry/geometry_initializer.cpp
++++ b/src/algo/odometry/geometry_initializer.cpp
+@@ -12,29 +12,27 @@
+ namespace algo
+ {
+     std::optional<GeometryInitializer::Result> GeometryInitializer::EstimateRelativeGeometry(const Intrinsics &intrinsics,
+-                                                                                             const FrameData &fd1,
+-                                                                                             const FrameData &fd2,
+-                                                                                             const FrameMatch &matches)
++                                                                                             const FramesObsevation &frames_observation)
+     {
+-        if (fd1.id != matches.frame1 || fd2.id != matches.frame2)
+-        {
+-            std::cout << std::format("[GeometryInitializer] Frames match mismatch: fd1.id {} fd1.id {} query_frame.id {} and train_frame.id {}", fd1.id, fd2.id, matches.frame1, matches.frame2) << std::endl;
+-            return std::nullopt;
+-        }
++        const Eigen::Matrix2Xd &pts1 = frames_observation.pts2d_1;
++        const Eigen::Matrix2Xd &pts2 = frames_observation.pts2d_2;
++        FrameID id1 = frames_observation.frame1_id;
++        FrameID id2 = frames_observation.frame2_id;
+ 
+-        const auto &[pts1, pts2] = Points2DFromMatches(fd1.frame_features.feature_pts, fd2.frame_features.feature_pts, matches.features_match);
+         std::cout << fmt::format("[GeometryInitializer] Pts to guess pose: {}", pts1.cols()) << std::endl;
++
+         auto guess_result = pose_guesser_.GuessRelativePose(intrinsics, pts1, pts2);
+ 
+         if (!guess_result)
+         {
+-            std::cout << std::format("[GeometryInitializer] Failed to guess relative pose between fd1.id {} fd1.id {}", fd1.id, fd2.id) << std::endl;
++            std::cout << fmt::format("[GeometryInitializer] Failed to guess relative pose between frame {} and frame {}", id1, id2) << std::endl;
+             return std::nullopt;
+         }
+ 
+-        const CameraPose &relative_pose = guess_result->relative_pose;
++        CameraPose relative_pose = std::move(guess_result->relative_pose);
+         const std::vector<size_t> &inlier_pts2d = guess_result->inliners_pts2d;
+-        std::cout << std::format("[GeometryInitializer] Guess Relative Pts inliers size {}", inlier_pts2d.size()) << std::endl;
++
++        std::cout << fmt::format("[GeometryInitializer] Guess Relative Pts inliers size {}", inlier_pts2d.size()) << std::endl;
+ 
+         Eigen::Matrix2Xd filtered_pts1 = pts1(Eigen::all, inlier_pts2d);
+         Eigen::Matrix2Xd filtered_pts2 = pts2(Eigen::all, inlier_pts2d);
+@@ -44,20 +42,20 @@ namespace algo
+ 
+         if (!pts3d_res)
+         {
+-            std::cout << std::format("[GeometryInitializer] Failed to triangulate pts of fd1.id {} fd1.id {} with number of pts {}", fd1.id, fd2.id, pts1.cols()) << std::endl;
++            std::cout << fmt::format("[GeometryInitializer] Failed to triangulate pts of frame {} and frame {} with number of pts {}", id1, id2, pts1.cols()) << std::endl;
+             return std::nullopt;
+         }
+ 
+         std::vector<size_t> inliers = triangulation_filter_.GetFilter(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2, pts3d_res.value());
+-        std::cout << std::format("[GeometryInitializer] Passed Triangulation filter: {}/{}", inliers.size(), filtered_pts1.cols()) << std::endl;
++
++        std::cout << fmt::format("[GeometryInitializer] Passed Triangulation filter: {}/{}", inliers.size(), filtered_pts1.cols()) << std::endl;
+ 
+         std::vector<size_t> final_inliers;
+         final_inliers.reserve(inliers.size());
+ 
+         for (size_t local_idx : inliers)
+         {
+-            size_t match_idx = inlier_pts2d[local_idx];
+-            final_inliers.push_back(static_cast<size_t>(matches.features_match[match_idx].feature_2_idx));
++            final_inliers.push_back(inlier_pts2d[local_idx]);
+         }
+ 
+         return Result{
+diff --git a/src/algo/odometry/geometry_initializer.h b/src/algo/odometry/geometry_initializer.h
+index a625bee..9b5853d 100644
+--- a/src/algo/odometry/geometry_initializer.h
++++ b/src/algo/odometry/geometry_initializer.h
+@@ -7,6 +7,7 @@
+ #include "algo/odometry/triangulator.h"
+ #include "algo/atlas.h"
+ #include "algo/points_from_matches.h"
++#include "algo/frames_observation.h"
+ 
+ namespace algo
+ {
+@@ -27,9 +28,7 @@ namespace algo
+                                                                                     triangulation_filter_(triangulation_filter) {};
+ 
+         std::optional<Result> EstimateRelativeGeometry(const Intrinsics &intrinsics,
+-                                                       const FrameData &frame1,
+-                                                       const FrameData &frame2,
+-                                                       const FrameMatch &matches);
++                                                       const FramesObsevation &frames_observation);
+ 
+     private:
+         PoseGuesser &pose_guesser_;
+diff --git a/src/algo/scene_graph/first_node_computer.cpp b/src/algo/scene_graph/first_node_computer.cpp
+index bc7eeb6..dfa5c43 100644
+--- a/src/algo/scene_graph/first_node_computer.cpp
++++ b/src/algo/scene_graph/first_node_computer.cpp
+@@ -3,41 +3,44 @@
+ #include <limits>
+ #include <algorithm>
+ 
+-#include <algo/scene_graph/first_node_computer.h>
++#include "algo/scene_graph/first_node_computer.h"
+ 
+ namespace algo
+ {
+-    std::optional<FirstNodeComputer::Result> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
+-                                                                            const std::vector<FrameData> &frames_data,
+-                                                                            const std::vector<FrameMatch> &frames_match)
++    std::optional<SceneNode> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
++                                                            const std::vector<FramesObsevation> &frames_observation)
+     {
+-        size_t i = 0;
+-        do
++        for (const auto &obs : frames_observation)
+         {
+-            FrameID curr = frames_data[i].id;
+-            FrameID next = frames_data[i + 1].id;
+-            FrameMatch match = frames_match[i];
++            auto curr = obs.frame1_id;
++            auto next = obs.frame2_id;
+ 
+-            if (match.frame1 != curr || match.frame2 != next)
+-            {
+-                std::cout << fmt::format("[FirstNodeComputer] FrameIds mismatch: {} and {}, match is {} and {}", curr, next, match.frame1, match.frame2) << std::endl;
+-            }
++            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}, with {} matches", curr, next, obs.pts2d_1.cols()) << std::endl;
+ 
+-            std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {}, with {} matches", curr, next, match.features_match.size()) << std::endl;
++            auto initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, obs);
+ 
+-            std::optional<GeometryInitializer::Result> initial_geometry = geometry_initializer_.EstimateRelativeGeometry(intrinsics, frames_data[i], frames_data[i + 1], frames_match[i]);
+-            size_t min_3d_pts_number = 80;
+-            if (initial_geometry.has_value() && initial_geometry->pts_3d.cols() >= min_3d_pts_number)
++            if (initial_geometry.has_value() && initial_geometry->pts_3d.cols() >= min_number_3dpts_)
+             {
+                 std::cout << fmt::format("[FirstNodeComputer] First node with 3D pts: {}", initial_geometry->pts_3d.cols()) << std::endl;
+-                return FirstNodeComputer::Result{
+-                    .node = SceneNode(next, std::move(initial_geometry->relative_pose)),
+-                    .pts3d = std::move(initial_geometry->pts_3d),
+-                    .inliers_img_features = std::move(initial_geometry->inliers_img_features)};
+-            }
+ 
+-            i++;
+-        } while (i < frames_data.size());
++                auto node = SceneNode(next, std::move(initial_geometry->relative_pose));
++                auto inliers = initial_geometry->inliers_img_features;
++                auto inlier_descriptors = Descriptors(obs.d2.rows(), inliers.size());
++
++                for (auto i = size_t{0}; i < inliers.size(); ++i)
++                {
++                    inlier_descriptors.col(i) = obs.d2.col(inliers[i]);
++                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d, inlier_descriptors.col(i));
++                    FeatureObservation feature_obs{
++                        .frame_id = node.Id(),
++                        .track_id = track_id,
++                        .pt2d = obs.pts2d_2.col(inliers[i])};
++                    node.AddObservation(feature_obs);
++                }
++
++                return node;
++            }
++        }
+ 
+         return std::nullopt;
+     }
+diff --git a/src/algo/scene_graph/first_node_computer.h b/src/algo/scene_graph/first_node_computer.h
+index 33b59e9..f79aa97 100644
+--- a/src/algo/scene_graph/first_node_computer.h
++++ b/src/algo/scene_graph/first_node_computer.h
+@@ -1,29 +1,30 @@
+ #pragma once
+ 
+ #include <optional>
++#include <vector>
+ 
+ #include "algo/core.h"
+ #include "algo/odometry/geometry_initializer.h"
++#include "algo/scene_graph/scene_node.h"
++#include "algo/track/track_repository.h"
++#include "algo/frames_observation.h"
+ 
+ namespace algo
+ {
+     class FirstNodeComputer
+     {
+     public:
+-        struct Result
+-        {
+-            SceneNode node;
+-            Eigen::Matrix3Xd pts3d;
+-            std::vector<size_t> inliers_img_features;
+-        };
++        FirstNodeComputer(GeometryInitializer &geometry_initializer, TrackRepository &track_repo, size_t min_number_3dpts = 80)
++            : geometry_initializer_(geometry_initializer),
++              track_repo_(track_repo),
++              min_number_3dpts_(min_number_3dpts) {}
+ 
+-        FirstNodeComputer(GeometryInitializer &geometry_initializer) : geometry_initializer_(geometry_initializer) {}
+-
+-        std::optional<Result> ComputeNode(const Intrinsics &intrinsics,
+-                                          const std::vector<FrameData> &frames_data,
+-                                          const std::vector<FrameMatch> &descriptor_matches);
++        std::optional<SceneNode> ComputeNode(const Intrinsics &intrinsics,
++                                             const std::vector<FramesObsevation> &frames_observation);
+ 
+     private:
+         GeometryInitializer &geometry_initializer_;
++        TrackRepository &track_repo_;
++        size_t min_number_3dpts_;
+     };
+ }
+\ No newline at end of file
+diff --git a/src/algo/scene_graph/graph_sequencer.cpp b/src/algo/scene_graph/graph_sequencer.cpp
+index 54c20b7..1b6b9a0 100644
+--- a/src/algo/scene_graph/graph_sequencer.cpp
++++ b/src/algo/scene_graph/graph_sequencer.cpp
+@@ -5,89 +5,46 @@
+ #include <iostream>
+ #include <fmt/format.h>
+ 
+-#include "algo/fetch_image_features.h"
+ #include "algo/log_node_error.h"
+ 
+ namespace algo
+ {
+-    namespace
+-    {
+-        std::pair<FrameID, FrameID> FrameDataIndicesFromMatch(const FrameMatch &match, std::span<const FrameData> fds)
+-        {
+-            auto it1 = std::ranges::find(fds, match.frame1, &FrameData::id);
+-            assert(it1 != fds.end());
+-            auto it2 = std::ranges::find(std::next(it1), fds.end(), match.frame2, &FrameData::id);
+-            assert(it2 != fds.end());
+-            return std::make_pair(std::distance(fds.begin(), it1), std::distance(fds.begin(), it2));
+-        }
+-    }
+-
+     GraphSequencer::SequenceResult GraphSequencer::BuildGraphSequence(
+-        std::span<const FrameMatch> matches,
+-        std::span<const FrameData> frames_data,
++        std::span<const FramesObsevation> observations,
+         SceneGraph *graph)
+     {
+-        for (std::span<const FrameMatch>::iterator it = matches.begin(); it != matches.end(); ++it)
++        for (std::span<const FramesObsevation>::iterator it = observations.begin(); it != observations.end(); ++it)
+         {
+-            const FrameMatch &match = *it;
+-            std::pair<FrameID, FrameID> indices = FrameDataIndicesFromMatch(match, frames_data);
++            const FramesObsevation &obs = *it;
++            FrameID id_1 = obs.frame1_id;
++            FrameID id_2 = obs.frame2_id;
+ 
+-            const FrameData &fd_1 = frames_data[indices.first];
+-            const FrameData &fd_2 = frames_data[indices.second];
+-            const SceneNode &node_1 = graph->GetNode(fd_1.id);
++            const SceneNode &node_1 = graph->GetNode(id_1);
+ 
+-            std::vector<Track> node_1_tracks;
+-            node_1_tracks.reserve(node_1.GetObservations().size());
+-            std::ranges::transform(node_1.GetObservations(), std::back_inserter(node_1_tracks), [this](const FeatureObservation &obs)
+-                                   { return this->track_repo_.GetTrack(obs.track_id); });
++            std::cout << fmt::format("[GraphSequencer] Preparing sequence from Frame {} to Frame {}", id_1, id_2) << std::endl;
++            std::cout << fmt::format("[GraphSequencer] Input Match Feature Count: {}", obs.pts2d_1.cols()) << std::endl;
+ 
+-            std::cout << fmt::format("[GraphSequencer] Preparing sequence from Frame {} to Frame {}", fd_1.id, fd_2.id) << std::endl;
+-            std::cout << fmt::format("[GraphSequencer] Node {} Track Capacity: {}", fd_1.id, node_1_tracks.size()) << std::endl;
+-            std::cout << fmt::format("[GraphSequencer] Input Match Feature Count: {}", match.features_match.size()) << std::endl;
+-
+-            std::optional<NodeSequenceComputer::Result> node_2_result = node_sequence_computer_.Next(
++            std::optional<SceneNode> node_2_result = node_sequence_computer_.Next(
+                 node_1,
+-                fd_1.frame_features,
+-                fd_2.frame_features,
+-                match,
+-                node_1_tracks);
++                obs);
+ 
+             if (!node_2_result)
+             {
+-                std::cout << fmt::format("[GraphSequencer] Tracking lost at Frame {}", fd_2.id) << std::endl;
++                std::cout << fmt::format("[GraphSequencer] Tracking lost at Frame {}", id_2) << std::endl;
+                 return SequenceResult{it, false};
+             }
+ 
+-            SceneNode &node2 = node_2_result->node;
+-            std::vector<FeatureIdx> &feature_idxs2 = node_2_result->features_indexes;
+-            Eigen::Matrix3Xd &novel_pts3d = node_2_result->pts3d;
+-
+-            if (novel_pts3d.cols() > 0)
+-            {
+-                const auto [pts2d, descriptors] = FetchImageFeatures(fd_2.id, frames_data, feature_idxs2).value();
+-
+-                std::vector<TrackID> track_ids = track_repo_.RegisterTracks(novel_pts3d, descriptors);
+-                for (size_t i = 0; i < track_ids.size(); i++)
+-                {
+-                    FeatureObservation obs;
+-                    obs.track_id = track_ids[i];
+-                    obs.pt2d = pts2d.col(i);
+-                    obs.frame_id = node2.Id();
+-                    obs.frame_feature_idx = feature_idxs2[i];
+-                    node2.AddObservation(obs);
+-                }
+-            }
++            SceneNode node2 = std::move(node_2_result.value());
+ 
+             graph->AddNode(node2);
+             graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
+ 
+-            std::cout << fmt::format("[GraphSequencer] --- Frame {} ---", fd_2.id) << std::endl;
++            std::cout << fmt::format("[GraphSequencer] --- Frame {} ---", id_2) << std::endl;
+             std::cout << fmt::format("[GraphSequencer] Tracks Observed: {}", node2.GetObservations().size()) << std::endl;
+-            std::cout << fmt::format("[GraphSequencer] Novel Tracks: {}", novel_pts3d.cols()) << std::endl;
+ 
+             LogNodeReprojectionError(intrinsics_, node2, &track_repo_);
+         }
+ 
+-        return SequenceResult{matches.end(), true};
++        return SequenceResult{observations.end(), true};
+     }
+ }
+\ No newline at end of file
+diff --git a/src/algo/scene_graph/graph_sequencer.h b/src/algo/scene_graph/graph_sequencer.h
+index 41f5351..38da31b 100644
+--- a/src/algo/scene_graph/graph_sequencer.h
++++ b/src/algo/scene_graph/graph_sequencer.h
+@@ -13,7 +13,7 @@ namespace algo
+     public:
+         struct SequenceResult
+         {
+-            std::span<const FrameMatch>::iterator stopped_it;
++            std::span<const FramesObsevation>::iterator stopped_it;
+             bool completed;
+         };
+ 
+@@ -22,9 +22,7 @@ namespace algo
+               intrinsics_(intrinsics),
+               track_repo_(track_repo) {}
+ 
+-        SequenceResult BuildGraphSequence(std::span<const FrameMatch> matches,
+-                                          std::span<const FrameData> frames_data,
+-                                          SceneGraph *graph);
++        SequenceResult BuildGraphSequence(std::span<const FramesObsevation> matches, SceneGraph *graph);
+ 
+     private:
+         const Intrinsics intrinsics_;
+diff --git a/src/algo/scene_graph/node_sequence_computer.cpp b/src/algo/scene_graph/node_sequence_computer.cpp
+index 73f6856..8ea423d 100644
+--- a/src/algo/scene_graph/node_sequence_computer.cpp
++++ b/src/algo/scene_graph/node_sequence_computer.cpp
+@@ -1,3 +1,5 @@
++#include "algo/scene_graph/node_sequence_computer.h"
++
+ #include <fmt/format.h>
+ #include <algorithm>
+ #include <cassert>
+@@ -5,116 +7,60 @@
+ #include <utility>
+ 
+ #include "algo/scene_graph/scene_node.h"
+-#include "algo/scene_graph/node_sequence_computer.h"
+-#include "algo/points_from_matches.h"
+ 
+ namespace algo
+ {
+     namespace
+     {
+-        struct KnownMatches
++        struct Matches
+         {
+-            Eigen::Matrix3Xd pts3d;
+-            Eigen::Matrix2Xd pts2d;
+-            std::vector<TrackID> track_ids;
+-            std::vector<FeatureIdx> train_indices;
++            std::vector<size_t> known_match_idxs;
++            std::vector<TrackID> known_track_id;
++            std::vector<size_t> unknown_match_idxs;
+         };
+ 
+-        struct UnknownMatches
++        Matches ParseMatches(const SceneNode &node,
++                             const FramesObsevation &obs)
+         {
+-            std::vector<FeatureMatch> matches;
+-        };
+-
+-        std::pair<KnownMatches, UnknownMatches> ParseMatches(const SceneNode &node,
+-                                                             const std::vector<FeatureMatch> &matches,
+-                                                             const std::vector<Track> &tracks,
+-                                                             const ImageFeatures &img_features2)
+-        {
+-            const size_t max_possible_matches = matches.size();
+-
+-            Eigen::Matrix3Xd known_pts3d(3, max_possible_matches);
+-            Eigen::Matrix2Xd known_pts2d(2, max_possible_matches);
++            const size_t max_possible_matches = obs.pts2d_1.cols();
++            Matches parsed_matches;
++            parsed_matches.unknown_match_idxs.reserve(max_possible_matches);
++            parsed_matches.known_match_idxs.reserve(max_possible_matches);
++            parsed_matches.known_track_id.reserve(max_possible_matches);
+ 
+-            std::vector<TrackID> known_track_ids;
+-            std::vector<FeatureIdx> known_train_indices;
+-            std::vector<FeatureMatch> unknown_matches;
++            const std::vector<FeatureObservation> &node_observations = node.GetObservations();
+ 
+-            known_track_ids.reserve(max_possible_matches);
+-            known_train_indices.reserve(max_possible_matches);
+-            unknown_matches.reserve(max_possible_matches);
+-
+-            size_t known_count = 0;
+-
+-            for (const FeatureMatch &m : matches)
++            for (size_t i = 0; i < max_possible_matches; ++i)
+             {
+-                auto it = std::ranges::find(node.GetObservations(), m.feature_1_idx, &FeatureObservation::frame_feature_idx);
++                Eigen::Vector2d pt1 = obs.pts2d_1.col(i);
++                auto it = std::ranges::find_if(node_observations, [&](const FeatureObservation &o)
++                                               { return (o.pt2d - pt1).norm() < 1e-6; });
+ 
+-                if (it != node.GetObservations().end())
++                if (it != node_observations.end())
+                 {
+-                    size_t track_idx = static_cast<size_t>(std::distance(node.GetObservations().begin(), it));
+-                    const Track &track = tracks[track_idx];
+-
+-                    known_track_ids.push_back(track.id);
+-                    known_pts3d.col(known_count) = track.pt3d;
+-
+-                    FeatureIdx train_idx = static_cast<FeatureIdx>(m.feature_2_idx);
+-                    known_train_indices.push_back(train_idx);
+-
+-                    known_pts2d(0, known_count) = img_features2.feature_pts[train_idx].x;
+-                    known_pts2d(1, known_count) = img_features2.feature_pts[train_idx].y;
+-
+-                    known_count++;
++                    parsed_matches.known_match_idxs.push_back(i);
++                    parsed_matches.known_track_id.push_back(it->track_id);
+                 }
+                 else
+                 {
+-                    unknown_matches.push_back(m);
++                    parsed_matches.unknown_match_idxs.push_back(i);
+                 }
+             }
+ 
+-            known_pts3d.conservativeResize(3, known_count);
+-            known_pts2d.conservativeResize(2, known_count);
+-
+-            KnownMatches known{std::move(known_pts3d), std::move(known_pts2d), std::move(known_track_ids), std::move(known_train_indices)};
+-            UnknownMatches unknown{std::move(unknown_matches)};
+-
+-            return std::make_pair(std::move(known), std::move(unknown));
+-        }
+-
+-        std::vector<FeatureObservation> BuildObservations(FrameID frame_id,
+-                                                          const std::vector<size_t> &inliers,
+-                                                          const std::vector<FeatureIdx> &train_indices,
+-                                                          const std::vector<TrackID> &track_ids,
+-                                                          const ImageFeatures &img_features)
+-        {
+-            std::vector<FeatureObservation> observations;
+-            observations.reserve(inliers.size());
+-
+-            for (size_t inlier_idx : inliers)
+-            {
+-                FeatureIdx train_idx = train_indices[inlier_idx];
+-
+-                FeatureObservation obs;
+-                obs.frame_id = frame_id;
+-                obs.track_id = track_ids[inlier_idx];
+-                obs.frame_feature_idx = train_idx;
+-                obs.pt2d = Eigen::Vector2d(img_features.feature_pts[train_idx].x,
+-                                           img_features.feature_pts[train_idx].y);
+-
+-                observations.push_back(obs);
+-            }
+-
+-            return observations;
++            return parsed_matches;
+         }
+     }
+ 
+     NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
+                                                PnPSolver &pnp_solver,
+                                                Triangulator &triangulator,
+-                                               ConsistenceTriangulationFilter &triangulation_filter)
++                                               ConsistenceTriangulationFilter &triangulation_filter,
++                                               TrackRepository &track_repo)
+         : intrinsics_(intrinsics),
+           pnp_solver_(pnp_solver),
+           triangulator_(triangulator),
+-          triangulation_filter_(triangulation_filter)
++          triangulation_filter_(triangulation_filter),
++          track_repo_(track_repo)
+     {
+     }
+ 
+@@ -142,77 +88,109 @@ namespace algo
+     NodeSequenceComputer::TriangulationResult NodeSequenceComputer::TriangulateNovelFeatures(
+         const CameraPose &pose_node1,
+         const CameraPose &pose_node2,
+-        const ImageFeatures &img_features1,
+-        const ImageFeatures &img_features2,
+-        const std::vector<FeatureMatch> &unknown_matches) const
++        const Eigen::Matrix2Xd &unknown_pts1,
++        const Eigen::Matrix2Xd &unknown_pts2) const
+     {
+-        if (unknown_matches.empty())
++        if (unknown_pts1.cols() == 0)
+         {
+-            return TriangulationResult{std::vector<FeatureIdx>(), Eigen::Matrix3Xd(3, 0)};
++            return TriangulationResult{std::vector<size_t>(), Eigen::Matrix3Xd(3, 0)};
+         }
+ 
+-        MatchedCoordinates unknown_pts = Points2DFromMatches(img_features1.feature_pts, img_features2.feature_pts, unknown_matches);
+-
+         std::optional<Eigen::Matrix3Xd> novel_pts3d = triangulator_.GetPts3D(
+-            intrinsics_, pose_node1, pose_node2, unknown_pts.query_pts, unknown_pts.train_pts);
++            intrinsics_, pose_node1, pose_node2, unknown_pts1, unknown_pts2);
+ 
+         if (!novel_pts3d)
+         {
+-            return TriangulationResult{std::vector<FeatureIdx>(), Eigen::Matrix3Xd(3, 0)};
++            return TriangulationResult{std::vector<size_t>(), Eigen::Matrix3Xd(3, 0)};
+         }
+ 
+         std::vector<size_t> triangulation_inliers = triangulation_filter_.GetFilter(
+-            intrinsics_, pose_node1, pose_node2, unknown_pts.query_pts, unknown_pts.train_pts, novel_pts3d.value());
+-
+-        std::vector<FeatureIdx> novel_features_2_idxs;
+-        novel_features_2_idxs.reserve(triangulation_inliers.size());
+-        for (size_t local_idx : triangulation_inliers)
+-        {
+-            novel_features_2_idxs.push_back(
+-                static_cast<FeatureIdx>(unknown_matches[local_idx].feature_2_idx));
+-        }
++            intrinsics_, pose_node1, pose_node2, unknown_pts1, unknown_pts2, novel_pts3d.value());
+ 
+         return TriangulationResult{
+-            std::move(novel_features_2_idxs),
++            std::move(triangulation_inliers),
+             novel_pts3d.value()(Eigen::all, triangulation_inliers)};
+     }
+ 
+-    std::optional<NodeSequenceComputer::Result> NodeSequenceComputer::Next(
++    std::optional<SceneNode> NodeSequenceComputer::Next(
+         const SceneNode &node1,
+-        const ImageFeatures &img_features1,
+-        const ImageFeatures &img_features2,
+-        const FrameMatch &match,
+-        const std::vector<Track> &node_1_tracks) const
++        const FramesObsevation &obs)
+     {
+-        std::cout << fmt::format("[NodeSequenceComputer] Input Node1 Tracks: {}", node_1_tracks.size()) << std::endl;
+-        std::cout << fmt::format("[NodeSequenceComputer] Input Match Feature Count: {}", match.features_match.size()) << std::endl;
+-        const auto &[known_matches_data, unknown_matches] = ParseMatches(node1, match.features_match, node_1_tracks, img_features2);
++        std::cout << fmt::format("[NodeSequenceComputer] Input Match Feature Count: {}", obs.pts2d_1.cols()) << std::endl;
++
++        const Matches parsed_matches = ParseMatches(node1, obs);
++
++        Eigen::Matrix2Xd known_pts2d_1 = obs.pts2d_1(Eigen::all, parsed_matches.known_match_idxs);
++        Eigen::Matrix2Xd known_pts2d_2 = obs.pts2d_2(Eigen::all, parsed_matches.known_match_idxs);
++        Eigen::Matrix3Xd known_pts3d(3, parsed_matches.known_track_id.size());
++
++        for (size_t i = 0; i < parsed_matches.known_track_id.size(); ++i)
++        {
++            TrackID id = parsed_matches.known_track_id[i];
++            known_pts3d.col(i) = track_repo_.GetTrack(id).pt3d;
++        }
+ 
+-        std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", known_matches_data.track_ids.size()) << std::endl;
++        std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", parsed_matches.known_match_idxs.size()) << std::endl;
+ 
+         std::optional<CameraPoseResult> pose_result = ComputeCameraPose(
+-            known_matches_data.pts2d,
+-            known_matches_data.pts3d);
++            known_pts2d_2,
++            known_pts3d);
+ 
+         if (!pose_result)
+         {
+             return std::nullopt;
+         }
+ 
+-        std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers returned by RANSAC: {}", pose_result->inliers.size()) << std::endl;
++        std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers result: {}", pose_result->inliers.size()) << std::endl;
+ 
+-        std::vector<FeatureObservation> obs = BuildObservations(
+-            match.frame2, pose_result->inliers, known_matches_data.train_indices, known_matches_data.track_ids, img_features2);
++        SceneNode node2(obs.frame2_id, pose_result->pose);
+ 
+-        SceneNode node2(match.frame2, pose_result->pose);
+-        node2.AddObservations(obs);
++        for (size_t inlier_idx : pose_result->inliers)
++        {
++            FeatureObservation f_obs;
++            f_obs.frame_id = obs.frame2_id;
++            f_obs.track_id = parsed_matches.known_track_id[inlier_idx];
++            f_obs.pt2d = known_pts2d_2.col(inlier_idx);
++            node2.AddObservation(f_obs);
++        }
++
++        Eigen::Matrix2Xd unknown_pts1 = obs.pts2d_1(Eigen::all, parsed_matches.unknown_match_idxs);
++        Eigen::Matrix2Xd unknown_pts2 = obs.pts2d_2(Eigen::all, parsed_matches.unknown_match_idxs);
+ 
+-        const auto &[features_2_idxs, novel_pts3d] = TriangulateNovelFeatures(
+-            node1.camera_pose, node2.camera_pose, img_features1, img_features2, unknown_matches.matches);
++        const TriangulationResult triangulation_result = TriangulateNovelFeatures(
++            node1.camera_pose, node2.camera_pose, unknown_pts1, unknown_pts2);
++
++        const Eigen::Matrix3Xd &novel_pts3d = triangulation_result.novel_pts3d;
++
++        if (novel_pts3d.cols() > 0)
++        {
++            std::vector<size_t> features_2_idxs;
++            features_2_idxs.reserve(triangulation_result.inlier_indices.size());
++
++            for (size_t local_idx : triangulation_result.inlier_indices)
++            {
++                features_2_idxs.push_back(parsed_matches.unknown_match_idxs[local_idx]);
++            }
++
++            Descriptors inlier_descriptors(obs.d2.rows(), features_2_idxs.size());
++
++            for (size_t i = 0; i < features_2_idxs.size(); ++i)
++            {
++                inlier_descriptors.col(i) = obs.d2.col(features_2_idxs[i]);
++            }
++
++            std::vector<TrackID> track_ids = track_repo_.RegisterTracks(novel_pts3d, inlier_descriptors);
++
++            for (size_t i = 0; i < track_ids.size(); i++)
++            {
++                FeatureObservation f_obs;
++                f_obs.frame_id = obs.frame2_id;
++                f_obs.track_id = track_ids[i];
++                f_obs.pt2d = obs.pts2d_2.col(features_2_idxs[i]);
++                node2.AddObservation(f_obs);
++            }
++        }
+ 
+-        return Result{
+-            std::move(node2),
+-            std::move(features_2_idxs),
+-            std::move(novel_pts3d)};
++        return node2;
+     }
+ }
+\ No newline at end of file
+diff --git a/src/algo/scene_graph/node_sequence_computer.h b/src/algo/scene_graph/node_sequence_computer.h
+index 426ec2f..a63c9f2 100644
+--- a/src/algo/scene_graph/node_sequence_computer.h
++++ b/src/algo/scene_graph/node_sequence_computer.h
+@@ -1,35 +1,28 @@
+ #pragma once
+ 
+ #include <optional>
++#include <vector>
+ 
+ #include "algo/core.h"
+ #include "algo/scene_graph/scene_graph.h"
+ #include "algo/scene_graph/scene_node.h"
+ #include "algo/odometry/geometry_initializer.h"
+ #include "algo/odometry/pnp.h"
++#include "algo/track/track_repository.h"
+ 
+ namespace algo
+ {
+     class NodeSequenceComputer
+     {
+     public:
+-        struct Result
+-        {
+-            SceneNode node;
+-            std::vector<FeatureIdx> features_indexes;
+-            Eigen::Matrix3Xd pts3d;
+-        };
+-
+         NodeSequenceComputer(const Intrinsics &intrinsics,
+                              PnPSolver &pnp_solver,
+                              Triangulator &triangulator,
+-                             ConsistenceTriangulationFilter &triangulation_filter);
++                             ConsistenceTriangulationFilter &triangulation_filter,
++                             TrackRepository &track_repo);
+ 
+-        std::optional<Result> Next(const SceneNode &node1,
+-                                   const ImageFeatures &img_features1,
+-                                   const ImageFeatures &img_features2,
+-                                   const FrameMatch &match,
+-                                   const std::vector<Track> &node_1_tracks) const;
++        std::optional<SceneNode> Next(const SceneNode &node1,
++                                      const FramesObsevation &obs);
+ 
+     private:
+         struct CameraPoseResult
+@@ -44,21 +37,21 @@ namespace algo
+ 
+         struct TriangulationResult
+         {
+-            std::vector<FeatureIdx> features_2_idxs;
++            std::vector<size_t> inlier_indices;
+             Eigen::Matrix3Xd novel_pts3d;
+         };
+ 
+         TriangulationResult TriangulateNovelFeatures(
+-            const CameraPose &node1,
+-            const CameraPose &node2,
+-            const ImageFeatures &img_features1,
+-            const ImageFeatures &img_features2,
+-            const std::vector<FeatureMatch> &unknown_matches) const;
++            const CameraPose &pose_node1,
++            const CameraPose &pose_node2,
++            const Eigen::Matrix2Xd &unknown_pts1,
++            const Eigen::Matrix2Xd &unknown_pts2) const;
+ 
+     private:
+         const Intrinsics intrinsics_;
+         PnPSolver &pnp_solver_;
+         Triangulator &triangulator_;
+         ConsistenceTriangulationFilter &triangulation_filter_;
++        TrackRepository &track_repo_;
+     };
+ }
+\ No newline at end of file
+diff --git a/src/algo/scene_graph/scene_node.h b/src/algo/scene_graph/scene_node.h
+index 0aa0e20..aae3c3d 100644
+--- a/src/algo/scene_graph/scene_node.h
++++ b/src/algo/scene_graph/scene_node.h
+@@ -18,7 +18,6 @@ namespace algo
+     {
+         FrameID frame_id;
+         TrackID track_id;
+-        size_t frame_feature_idx;
+         Eigen::Vector2d pt2d;
+     };
+ 
+diff --git a/src/algo/video_reconstructor.cpp b/src/algo/video_reconstructor.cpp
+index f838774..9ed6288 100644
+--- a/src/algo/video_reconstructor.cpp
++++ b/src/algo/video_reconstructor.cpp
+@@ -4,86 +4,59 @@
+ #include <iostream>
+ #include <ranges>
+ #include <algorithm>
++#include <span>
+ 
+ #include <fmt/format.h>
+ 
+ #include "algo/atlas.h"
+ #include "algo/scene_graph/scene_graph.h"
+ #include "algo/metrics/reproj_error.h"
+-#include "algo/fetch_image_features.h"
+ #include "algo/scene_graph/graph_sequencer.h"
+ #include "algo/log_node_error.h"
++#include "algo/core.h"
+ 
+ namespace algo
+ {
+-    namespace
+-    {
+-        void RegisterFirstNodeTracks(SceneNode &node,
+-                                     const Eigen::Matrix3Xd &pts3d,
+-                                     const std::vector<FeatureIdx> &inliers,
+-                                     const std::vector<FrameData> &frames_data,
+-                                     TrackRepository &track_repo)
+-        {
+-            ImgPointsAndDescriptors img_features = FetchImageFeatures(node.Id(), frames_data, inliers).value();
+-            std::vector<TrackID> track_ids = track_repo.RegisterTracks(pts3d, img_features.descriptors);
+-
+-            for (size_t i = 0; i < track_ids.size(); i++)
+-            {
+-                FeatureObservation obs;
+-                obs.track_id = track_ids[i];
+-                obs.pt2d = img_features.pts2d.col(i);
+-                obs.frame_id = node.Id();
+-                obs.frame_feature_idx = inliers[i];
+-                node.AddObservation(obs);
+-            }
+-        }
+-    }
+-
+     std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error>
+     VideoReconstructor::Reconstruct(const Intrinsics &intrinsics,
+-                                    const std::vector<FrameData> &frames_data,
+-                                    const std::vector<FrameMatch> &frames_match)
++                                    const std::vector<FramesObsevation> &observations)
+     {
+-        if (frames_data.size() < 2 || frames_match.size() < 2 || (frames_match.size() + 1) != frames_data.size())
++        if (observations.empty())
+         {
+-            std::cout << fmt::format("[VideoReconstructor] FrameData[] size: {}, FrameMatch[] size: {}", frames_data.size(), frames_match.size()) << std::endl;
++            std::cout << "[VideoReconstructor] Observations array is empty." << std::endl;
+             return std::unexpected(Error::KImpossibleToInitialize);
+         }
+ 
+-        auto first_node_result = first_node_computer_.ComputeNode(intrinsics, frames_data, frames_match);
++        auto first_node_result = first_node_computer_.ComputeNode(intrinsics, observations);
++
+         if (!first_node_result.has_value())
+         {
+             return std::unexpected(Error::KImpossibleToInitialize);
+         }
+ 
+-        RegisterFirstNodeTracks(first_node_result->node,
+-                                first_node_result->pts3d,
+-                                first_node_result->inliers_img_features,
+-                                frames_data,
+-                                track_repo_);
++        auto graph = graph_factory_.Create();
++        graph->AddNode(first_node_result.value());
+ 
+-        std::unique_ptr<SceneGraph> graph = graph_factory_.Create();
+-        graph->AddNode(first_node_result->node);
++        LogNodeReprojectionError(intrinsics, first_node_result.value(), &track_repo_);
+ 
+-        LogNodeReprojectionError(intrinsics, first_node_result->node, &track_repo_);
++        auto second_match_it = std::ranges::find(observations, first_node_result.value().Id(), &FramesObsevation::frame1_id);
+ 
+-        auto second_match_it = std::ranges::find(frames_match, first_node_result->node.Id(), &FrameMatch::frame1);
+-        if (second_match_it == frames_match.end())
++        if (second_match_it == observations.end())
+         {
+             return std::move(graph);
+         }
+-        std::span<const FrameMatch> remaining_matches(second_match_it, frames_match.end());
+ 
+-        GraphSequencer::SequenceResult sequence_result = graph_sequencer_.BuildGraphSequence(
++        auto remaining_matches = std::span<const FramesObsevation>(second_match_it, observations.end());
++
++        auto sequence_result = graph_sequencer_.BuildGraphSequence(
+             remaining_matches,
+-            frames_data,
+             graph.get());
+ 
+         if (!sequence_result.completed)
+         {
+-            size_t abort_index = static_cast<size_t>(std::distance(remaining_matches.begin(), sequence_result.stopped_it));
+-            FrameID failed_id1 = sequence_result.stopped_it->frame1;
+-            FrameID failed_id2 = sequence_result.stopped_it->frame2;
++            auto abort_index = static_cast<size_t>(std::distance(remaining_matches.begin(), sequence_result.stopped_it));
++            auto failed_id1 = sequence_result.stopped_it->frame1_id;
++            auto failed_id2 = sequence_result.stopped_it->frame2_id;
+ 
+             std::cout << fmt::format("[VideoReconstructor] Warning: Graph sequence aborted prematurely at remaining match index {} (Frame1: {}, Frame2: {}).",
+                                      abort_index, failed_id1, failed_id2)
+diff --git a/src/algo/video_reconstructor.h b/src/algo/video_reconstructor.h
+index 5209644..4b2f66b 100644
+--- a/src/algo/video_reconstructor.h
++++ b/src/algo/video_reconstructor.h
+@@ -6,6 +6,8 @@
+ #include "algo/scene_graph/scene_graph.h"
+ #include "algo/scene_graph/first_node_computer.h"
+ #include "algo/scene_graph/graph_sequencer.h"
++#include "algo/core.h"
++#include "algo/frames_observation.h"
+ 
+ namespace algo
+ {
+@@ -28,8 +30,7 @@ namespace algo
+                                                           track_repo_(track_repo) {}
+ 
+         std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error> Reconstruct(const Intrinsics &intrinsics,
+-                                                                                          const std::vector<FrameData> &frames_data,
+-                                                                                          const std::vector<FrameMatch> &frames_match);
++                                                                                          const std::vector<FramesObsevation> &observations);
+ 
+     private:
+         FirstNodeComputer &first_node_computer_;
+diff --git a/todo.txt b/todo.txt
+index 0f27e00..c93fa9a 100644
+--- a/todo.txt
++++ b/todo.txt
+@@ -8,4 +8,6 @@ add pyglue as feature matcher/detector
+ tune matcher parameters
+ add bundle adjusment
+ add loopclosure when light is dark
+-implement the feature detector based on optical flow and localized match (perhaps need to refact video processor for that.)
+\ No newline at end of file
++implement the feature detector based on optical flow and localized match (perhaps need to refact video processor for that.)
++classe intrinsics, refact, attribute responsabilities to it.
++add descriptor update
+\ No newline at end of file
