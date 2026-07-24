@@ -11,9 +11,74 @@
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
 #include "algo/core.h"
+#include "algo/frames_observation.h"
 
 namespace services
 {
+    namespace
+    {
+        std::string Base64Encode(const uint8_t *data, size_t length)
+        {
+            static const char encode_table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            std::string out;
+            size_t val = 0;
+            int valb = -6;
+
+            for (size_t i = 0; i < length; i++)
+            {
+                val = (val << 8) + data[i];
+                valb += 8;
+                while (valb >= 0)
+                {
+                    out.push_back(encode_table[(val >> valb) & 0x3F]);
+                    valb -= 6;
+                }
+            }
+
+            if (valb > -6)
+            {
+                out.push_back(encode_table[((val << 8) >> (valb + 8)) & 0x3F]);
+            }
+
+            while (out.size() % 4)
+            {
+                out.push_back('=');
+            }
+
+            return out;
+        }
+
+        template <typename Derived>
+        nlohmann::json SerializeEigenMatrix2(const Eigen::MatrixBase<Derived> &mat)
+        {
+            nlohmann::json j;
+            j["rows"] = mat.rows();
+            j["cols"] = mat.cols();
+
+            const uint8_t *byte_ptr = reinterpret_cast<const uint8_t *>(mat.derived().data());
+            size_t byte_size = static_cast<size_t>(mat.size()) * sizeof(typename Derived::Scalar);
+
+            j["data"] = Base64Encode(byte_ptr, byte_size);
+            return j;
+        }
+
+        template <typename Derived>
+        nlohmann::json SerializeEigenMatrix(const Eigen::MatrixBase<Derived> &mat)
+        {
+            auto root = nlohmann::json::array();
+            for (auto r = 0; r < mat.rows(); ++r)
+            {
+                auto row = nlohmann::json::array();
+                for (auto c = 0; c < mat.cols(); ++c)
+                {
+                    row.push_back(mat(r, c));
+                }
+                root.push_back(std::move(row));
+            }
+            return root;
+        }
+    }
+
     void SerializeGraph(const algo::SceneGraph *graph, const std::string &output_filepath)
     {
         nlohmann::json json_payload;
@@ -74,81 +139,27 @@ namespace services
         }
     }
 
-    void SerializeDetectedFeatures(const std::vector<algo::FrameData> &frame_datas, const std::string &output_filepath)
+    void SerializeFramesObservation(const std::vector<algo::FramesObsevation> &fobs, const std::string &filepath)
     {
-        auto j_out = nlohmann::json::array();
+        nlohmann::json root = nlohmann::json::array();
 
-        for (const auto &fd : frame_datas)
+        for (size_t i = 0; i < fobs.size(); ++i)
         {
-            auto j_frame = nlohmann::json::object();
-            j_frame["frame_id"] = fd.id;
+            const algo::FramesObsevation &obs = fobs[i];
+            nlohmann::json j_obs;
 
-            auto j_keypoints = nlohmann::json::array();
-            for (const auto &pt : fd.frame_features.feature_pts)
-            {
-                auto j_pt = nlohmann::json::object();
-                j_pt["x"] = pt.x;
-                j_pt["y"] = pt.y;
-                j_keypoints.push_back(std::move(j_pt));
-            }
+            j_obs["frame1_id"] = obs.frame1_id;
+            j_obs["frame2_id"] = obs.frame2_id;
+            j_obs["pts2d_1"] = SerializeEigenMatrix(obs.pts2d_1);
+            j_obs["pts2d_2"] = SerializeEigenMatrix(obs.pts2d_2);
+            j_obs["d1"] = SerializeEigenMatrix2(obs.d1);
+            j_obs["d2"] = SerializeEigenMatrix2(obs.d2);
 
-            j_frame["keypoints"] = std::move(j_keypoints);
-            j_out.push_back(std::move(j_frame));
+            root.push_back(j_obs);
         }
 
-        auto f = std::ofstream(output_filepath);
-        f << j_out.dump(1);
+        std::ofstream ofs(filepath);
+        ofs << root.dump(0);
     }
 
-    void SerializeMatchedFeatures(const std::vector<algo::FrameData> &frame_datas, const std::vector<algo::FrameMatch> &matches, const std::string &output_filepath)
-    {
-        auto j_out = nlohmann::json::array();
-
-        for (const auto &match : matches)
-        {
-            auto it_query = std::ranges::find(frame_datas, match.frame1, &algo::FrameData::id);
-            auto it_train = std::ranges::find(frame_datas, match.frame2, &algo::FrameData::id);
-
-            if (it_query == frame_datas.end() || it_train == frame_datas.end())
-            {
-                continue;
-            }
-
-            auto fd_query = *it_query;
-            auto fd_train = *it_train;
-
-            auto j_match_set = nlohmann::json::object();
-            j_match_set["query_frame"] = match.frame1;
-            j_match_set["train_frame"] = match.frame2;
-
-            auto j_matches = nlohmann::json::array();
-
-            for (const auto &fm : match.features_match)
-            {
-                auto pt_query = fd_query.frame_features.feature_pts[fm.feature_1_idx];
-                auto pt_train = fd_train.frame_features.feature_pts[fm.feature_2_idx];
-
-                auto j_query = nlohmann::json::object();
-                j_query["x"] = pt_query.x;
-                j_query["y"] = pt_query.y;
-
-                auto j_train = nlohmann::json::object();
-                j_train["x"] = pt_train.x;
-                j_train["y"] = pt_train.y;
-
-                auto j_m = nlohmann::json::object();
-                j_m["distance"] = fm.distance;
-                j_m["query"] = std::move(j_query);
-                j_m["train"] = std::move(j_train);
-
-                j_matches.push_back(std::move(j_m));
-            }
-
-            j_match_set["matches"] = std::move(j_matches);
-            j_out.push_back(std::move(j_match_set));
-        }
-
-        auto f = std::ofstream(output_filepath);
-        f << j_out.dump(1);
-    }
 }

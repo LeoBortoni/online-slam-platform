@@ -18,7 +18,7 @@
 #include "visualizer/video_matches.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "services/serializer.h"
-#include "services/load_simulator.h"
+#include "services/deserializer.h"
 #include "algo/metrics/epipolar_error.h"
 #include "algo/frames_observation.h"
 
@@ -29,47 +29,11 @@ std::filesystem::path GetExePath()
     return std::filesystem::path(path).parent_path();
 }
 
-std::vector<std::pair<algo::FrameID, algo::CameraPose>> LoadGroundTruthTrajectory(const std::string &filepath)
-{
-    std::ifstream f(filepath);
-    nlohmann::json data = nlohmann::json::parse(f);
-    std::vector<std::pair<algo::FrameID, algo::CameraPose>> path;
-
-    for (const auto &node : data["trajectory"])
-    {
-        algo::FrameID id = node["frame_id"];
-        algo::CameraPose pose;
-
-        for (int i = 0; i < 3; ++i)
-        {
-            for (int j = 0; j < 3; ++j)
-            {
-                pose.R(i, j) = node["R_cw"][i][j];
-            }
-            pose.T(i) = node["t_cw"][i][0];
-        }
-        path.emplace_back(id, pose);
-    }
-    return path;
-}
-
-void PrintMatchingErrors(algo::MatchesEpipolarError epi_stats)
-{
-    std::cout << "\n=========================================\n";
-    std::cout << "       EPIPOLAR MATCHING ERROR EVAL       \n";
-    std::cout << "=========================================\n";
-    std::cout << fmt::format("Mean Distance   : {:.4f} px\n", epi_stats.mean);
-    std::cout << fmt::format("Median Distance : {:.4f} px\n", epi_stats.median);
-    std::cout << fmt::format("Max Distance    : {:.4f} px\n", epi_stats.max);
-    std::cout << fmt::format("Std Deviation   : {:.4f} px\n", epi_stats.std);
-    std::cout << "=========================================\n\n";
-}
-
 int main(int argc, char *argv[])
 {
     auto video_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "trajectory_simulation.mp4").string();
-    auto video_gt_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
-    auto sim_features = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "perfect_tracks.json").string();
+    auto intrinsics_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
+    auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_nominal.json").string();
 
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);
@@ -79,11 +43,7 @@ int main(int argc, char *argv[])
 
     std::vector<algo::FrameData> video_frame_data = video_processor.ProcessVideo(video_file).value();
     std::vector<algo::FrameMatch> video_frames_match = video_features_matcher.MatchesFromVideo(video_frame_data);
-    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(video_gt_file).value();
-
-    std::vector<std::pair<algo::FrameID, algo::CameraPose>> gt_path = LoadGroundTruthTrajectory(video_gt_file);
-    algo::MatchesEpipolarError epi_stats = algo::EvaluateMatches(video_frames_match, video_frame_data, gt_path, intrinsics.K);
-    PrintMatchingErrors(epi_stats);
+    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(intrinsics_file).value();
 
     // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 4, 1000);
 
@@ -99,19 +59,18 @@ int main(int argc, char *argv[])
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
 
-    std::cout << "Enter" << std::endl;
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
-    auto [sim_frame_data, sim_frames_match] = algo::LoadSimulatorData(sim_features, 5);
-    auto res2 = video_reconstructor.Reconstruct(intrinsics, algo::ToFramesObservation(video_frame_data, video_frames_match));
-    std::cout << "Out" << std::endl;
+    // std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(sim_fobs_file);
+    std::vector<algo::FramesObsevation> frames_observations = algo::ToFramesObservation(video_frame_data, video_frames_match);
+    std::cout << "Starts reconstruction" << std::endl;
+    auto res2 = video_reconstructor.Reconstruct(intrinsics, frames_observations);
+    std::cout << "Ends reconstruction" << std::endl;
     visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
 
     auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
-    auto output_features_match = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "matchs_result.json").string();
-    auto output_features_detected = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "detected_features.json").string();
+    auto output_frames_observation = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_result.json").string();
     services::SerializeGraph(res2.value().get(), output_graph);
-    services::SerializeMatchedFeatures(video_frame_data, video_frames_match, output_features_match);
-    services::SerializeDetectedFeatures(video_frame_data, output_features_detected);
+    services::SerializeFramesObservation(frames_observations, output_frames_observation);
 
     return 0;
 }

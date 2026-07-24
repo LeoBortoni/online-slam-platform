@@ -1,4 +1,5 @@
 refactor reconsturction entity
+Intrinsics to class, mpt estimator.
 fix edge node adding
 refaactor simulator to allow more videos
 add logger

@@ -14,7 +14,7 @@ namespace algo
     class FirstNodeComputer
     {
     public:
-        FirstNodeComputer(GeometryInitializer &geometry_initializer, TrackRepository &track_repo, size_t min_number_3dpts = 80)
+        FirstNodeComputer(GeometryInitializer &geometry_initializer, TrackRepository &track_repo, size_t min_number_3dpts = 9)
             : geometry_initializer_(geometry_initializer),
               track_repo_(track_repo),
               min_number_3dpts_(min_number_3dpts) {}

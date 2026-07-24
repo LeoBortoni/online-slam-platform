@@ -3,18 +3,12 @@ import numpy as np
 import json
 import math
 from pathlib import Path
+import dataclasses
 from dataclasses import dataclass
-
-@dataclass
-class CameraPose:
-    R_cw: np.ndarray
-    t_cw: np.ndarray
-
-@dataclass
-class SceneFeature:
-    feature_id: int
-    pt3d: np.ndarray
-    pattern: np.ndarray
+from abc import ABC, abstractmethod
+import scene
+import trajectory_generators
+from typing import Any, Dict
 
 class Camera:
     def __init__(self, fx: float, fy: float, cx: float, cy: float, width: int, height: int) -> None:
@@ -26,8 +20,10 @@ class Camera:
         self.height = height
         self.K = np.array([[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]], dtype=np.float64)
 
-    def project(self, points_3d: np.ndarray, camera_pose: CameraPose) -> np.ndarray:
-        RT = np.hstack((camera_pose.R_cw, camera_pose.t_cw))
+    def project(self, points_3d: np.ndarray, camera_pose: trajectory_generators.CameraPose) -> np.ndarray:
+        R_local = camera_pose.R_world.T
+        T_local = -R_local@camera_pose.t_world
+        RT = np.hstack((R_local, T_local))
         P = self.K @ RT
         ones = np.ones((points_3d.shape[0], 1), dtype=np.float64)
         points_hom = np.hstack((points_3d, ones))
@@ -43,117 +39,73 @@ class Camera:
             "width": float(self.width),
             "height": float(self.height),
         }
+    
+@dataclass
+class FrameObservation:
+    feature_id: int
+    x: int
+    y: int
+@dataclass
+class FrameObservations:
+    frame_idx: int
+    observations: list[FrameObservation]
 
-class Scene:
-    def __init__(self, num_points: int) -> None:
-        np.random.seed(42)
-        pts = np.random.uniform(low=-50.0, high=100.0, size=(num_points, 3))
-        pts[:, 1] = np.random.uniform(low=-4.0, high=4.0, size=(num_points,))
-        
-        patterns = np.zeros((num_points, 64, 64), dtype=np.uint8)
-        for i in range(num_points):
-            patch = np.zeros((64, 64), dtype=np.uint8)
-            for _ in range(np.random.randint(4, 10)):
-                pt1 = (np.random.randint(0, 64), np.random.randint(0, 64))
-                pt2 = (np.random.randint(0, 64), np.random.randint(0, 64))
-                color = int(np.random.randint(150, 255))
-                thickness = np.random.randint(1, 4)
-                cv2.line(patch, pt1, pt2, color, thickness)
-            patterns[i] = cv2.GaussianBlur(patch, (3, 3), 0.5)
+@dataclass
+class FrameObservationMatch:
+    frame1_id: int
+    frame2_id: int
+    pts2d_1: list[tuple[int, int]]
+    pts2d_2: list[tuple[int, int]]
+
+class KeyframeObservationMatcher:
+    def __init__(self, step: int) -> None:
+        self.step = step
+    
+    def _match_frames(self, fobs1: FrameObservations, fobs2: FrameObservations) -> FrameObservationMatch | None:
+            obs1_dict = {obs.feature_id: obs for obs in fobs1.observations}
+            obs2_dict = {obs.feature_id: obs for obs in fobs2.observations}
             
-        features = []
-        for i in range(num_points):
-            features.append(SceneFeature(feature_id=i, pt3d=pts[i], pattern=patterns[i]))
-        self.features = features
-
-class TrajectoryGenerator:
-    @dataclass(frozen=True)
-    class KinematicState:
-        x: float
-        y: float
-        z: float
-        theta: float
-
-    def __init__(self, fps: int, velocity: float) -> None:
-        self.fps = fps
-        self.velocity = velocity
-        self.dt = 1.0 / fps
-
-    def _step_kinematics(self, state: KinematicState, linear_velocity: float, angular_velocity: float) -> KinematicState:
-        new_x = state.x + linear_velocity * math.sin(state.theta) * self.dt
-        new_z = state.z + linear_velocity * math.cos(state.theta) * self.dt
-        new_theta = state.theta + angular_velocity * self.dt
-        return self.KinematicState(x=new_x, y=state.y, z=new_z, theta=new_theta)
-
-    def _compute_camera_pose(self, state: KinematicState) -> CameraPose:
-        R_wc = np.array(
-            [
-                [math.cos(state.theta), 0.0, math.sin(state.theta)],
-                [0.0, 1.0, 0.0],
-                [-math.sin(state.theta), 0.0, math.cos(state.theta)],
-            ],
-            dtype=np.float64,
-        )
-        t_wc = np.array([[state.x], [state.y], [state.z]], dtype=np.float64)
-        R_cw = R_wc.T
-        t_cw = -R_cw @ t_wc
-        return CameraPose(R_cw=R_cw, t_cw=t_cw)
-
-    def _move_forward(self, state: KinematicState, duration_seconds: float) -> list[KinematicState]:
-        steps = int(duration_seconds * self.fps)
-        segment_states = []
-        current_state = state
-        
-        for _ in range(steps):
-            current_state = self._step_kinematics(current_state, self.velocity, 0.0)
-            segment_states.append(current_state)
+            common_ids = sorted(list(set(obs1_dict.keys()).intersection(set(obs2_dict.keys()))))
+            if not common_ids:
+                return None
+                
+            pts2d_1 = [(obs1_dict[fid].x, obs1_dict[fid].y) for fid in common_ids]
+            pts2d_2 = [(obs2_dict[fid].x, obs2_dict[fid].y) for fid in common_ids]
             
-        return segment_states
+            return FrameObservationMatch(
+                frame1_id=fobs1.frame_idx,
+                frame2_id=fobs2.frame_idx,
+                pts2d_1=pts2d_1,
+                pts2d_2=pts2d_2
+            )
 
-    def _turn(self, state: KinematicState, duration_seconds: float, turn_rate_rad: float) -> list[KinematicState]:
-        steps = int(duration_seconds * self.fps)
-        segment_states = []
-        current_state = state
-        
-        for _ in range(steps):
-            current_state = self._step_kinematics(current_state, self.velocity, turn_rate_rad)
-            segment_states.append(current_state)
-            
-        return segment_states
-
-    def generate_square_trajectory(self) -> list[CameraPose]:
-        state = self.KinematicState(x=0.0, y=0.0, z=0.0, theta=0.0)
-        turn_rate = (math.pi / 2.0) / 2.0
-        trajectory_states = []
-        
-        for _ in range(4):
-            states = self._turn(state, 2.0, turn_rate)
-            trajectory_states.extend(states)
-            state = states[-1]
-            
-            states = self._move_forward(state, 3.0)
-            trajectory_states.extend(states)
-            state = states[-1]
-            
-        camera_trajectory = []
-        for s in trajectory_states:
-            camera_trajectory.append(self._compute_camera_pose(s))
-            
-        return camera_trajectory
-
+    def find_matches(self, frames_observations: list[FrameObservations]) -> list[FrameObservationMatch]:
+        results = []
+        for i in range(0, len(frames_observations) - self.step, self.step):
+            f1 = i
+            f2 = i + self.step
+            match = self._match_frames(frames_observations[f1], frames_observations[f2])
+            if match:
+                results.append(match)
+        return results
+    
 class Simulator:
-    def __init__(self, camera: Camera, scene: Scene, trajectory_gen: TrajectoryGenerator) -> None:
+    def __init__(self, camera: Camera, 
+                 world: scene.World, 
+                 trajectory: list[trajectory_generators.CameraPose], 
+                 key_frame_obs_matcher: KeyframeObservationMatcher):
         self.camera = camera
-        self.scene = scene
-        self.trajectory_gen = trajectory_gen
+        self.world = world
+        self.trajectory = trajectory
+        self.key_frame_obs_matcher = key_frame_obs_matcher
 
-    def _filter_valid_projections(self, hom_2d: np.ndarray, object_width: float, near_clip_z: float) -> np.ndarray:
+    def _filter_framed_projections(self, hom_2d: np.ndarray, object_width: float) -> np.ndarray:
         z = hom_2d[:, 2]
-        valid_z = z > near_clip_z
+        valid_z = z > 0.5 # too close to camera center is negletible.
         
         s = np.zeros_like(z)
         s[valid_z] = self.camera.fx * object_width / z[valid_z]
-        valid_s = s >= 35.0
+        valid_s = s >= 35.0 # pixel size. valid only projected objects grater than this value (object starts to be seen in horizon)
         
         combined_mask = valid_z & valid_s
         valid_indices = np.where(combined_mask)[0]
@@ -176,115 +128,119 @@ class Simulator:
         
         return valid_indices[valid_uv]
 
-    def _draw_patch(self, frame: np.ndarray, mask: np.ndarray, feature: SceneFeature, u: int, v: int, s: int) -> None:
+    def _draw_patch(self, frame: np.ndarray, mask: np.ndarray, feature: scene.SceneFeature, u: int, v: int, s: int) -> None:
         hs = s // 2
+        y1, y2 = v - hs, v - hs + s
+        x1, x2 = u - hs, u - hs + s
+
         patch = cv2.resize(feature.pattern, (s, s), interpolation=cv2.INTER_LINEAR)
         patch_color = cv2.cvtColor(patch, cv2.COLOR_GRAY2BGR)
-        
-        y1 = v - hs
-        y2 = y1 + s
-        x1 = u - hs
-        x2 = x1 + s
-        
-        roi = frame[y1:y2, x1:x2]
-        frame[y1:y2, x1:x2] = np.maximum(roi, patch_color)
-        
-        patch_mask = patch > 0
-        mask_roi = mask[y1:y2, x1:x2]
-        mask_roi[patch_mask] = feature.feature_id
-        mask[y1:y2, x1:x2] = mask_roi
 
-    def render_frame(self, camera_pose: CameraPose) -> tuple[np.ndarray, list[dict], np.ndarray]:
+        frame[y1:y2, x1:x2] = np.maximum(frame[y1:y2, x1:x2], patch_color) # testar sem isso
+        mask[y1:y2, x1:x2][patch > 0] = feature.feature_id
+
+    def _compute_sorted_projections(self, camera_pose: trajectory_generators.CameraPose) -> tuple[list, np.ndarray]:
+        world_pts_3d = np.array([f.pt3d for f in self.world.features], dtype=np.float64)
+        world_hom_2d = self.camera.project(world_pts_3d, camera_pose)
+        valid_indices = self._filter_framed_projections(world_hom_2d, self.world.object_width)
+
+        hom_2d_valid = world_hom_2d[valid_indices]
+        z = hom_2d_valid[:, 2]
+
+        decrecent_args = np.argsort(z)[::-1]
+        sorted_indices = valid_indices[decrecent_args]
+
+        sorted_features = [self.world.features[i] for i in sorted_indices]
+        sorted_hom_2d = world_hom_2d[sorted_indices]
+
+        return sorted_features, sorted_hom_2d
+
+    def _apply_painters_algorithm(self, features: list, hom_2d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        hom_normalized = hom_2d[:, :2] / hom_2d[:, 2:3]
+        projected_width = self.camera.fx * self.world.object_width / hom_2d[:, 2]
+
         frame = np.zeros((self.camera.height, self.camera.width, 3), dtype=np.uint8)
         mask = np.full((self.camera.height, self.camera.width), -1, dtype=np.int32)
-        pts_3d = np.array([f.pt3d for f in self.scene.features], dtype=np.float64)
-        
-        hom_2d = self.camera.project(pts_3d, camera_pose)
-        object_width = 0.5
-        valid_indices = self._filter_valid_projections(hom_2d, object_width, 0.5)
 
-        hom_2d_valid = hom_2d[valid_indices]
-        z = hom_2d_valid[:, 2]
-        sort_args = np.argsort(z)[::-1]
-        sorted_indices = valid_indices[sort_args]
+        for i in range(len(features)):
+            u = hom_normalized[i, 0]
+            v = hom_normalized[i, 1]
+            self._draw_patch(frame, mask, features[i], int(u), int(v), int(projected_width[i]))
+
+        return frame, mask
+
+    def generate_observations(self, camera_pose: trajectory_generators.CameraPose) -> list[FrameObservation]:
+        features, hom_2d = self._compute_sorted_projections(camera_pose)
+        _, mask = self._apply_painters_algorithm(features, hom_2d)
         
-        hom_2d_sorted = hom_2d[sorted_indices]
-        z_sorted = hom_2d_sorted[:, 2]
-        u = hom_2d_sorted[:, 0] / z_sorted
-        v = hom_2d_sorted[:, 1] / z_sorted
-        s = self.camera.fx * object_width / z_sorted
-        
+        visible_identifiers = np.unique(mask)
+        hom_normalized = hom_2d[:, :2] / hom_2d[:, 2:3]
+
         observations = []
-        for i in range(len(sorted_indices)):
-            orig_idx = sorted_indices[i]
-            feature = self.scene.features[orig_idx]
-            
-            u_int = int(u[i])
-            v_int = int(v[i])
-            s_int = int(s[i])
-            
-            self._draw_patch(frame, mask, feature, u_int, v_int, s_int)
-            
-            center_x = u_int
-            center_y = v_int
-            
-            if mask[center_y, center_x] == feature.feature_id:
-                observations.append({
-                    "id": feature.feature_id,
-                    "u": float(u[i]),
-                    "v": float(v[i])
-                })
-            
-        return frame, observations, mask
+        for i in range(len(features)):
+            if features[i].feature_id in visible_identifiers:
+                u = hom_normalized[i, 0]
+                v = hom_normalized[i, 1]
+                observations.append(FrameObservation(features[i].feature_id, u, v))
 
-    def run(self, output_dir: Path) -> None:
+        return observations
+
+    def render_frame(self, camera_pose: trajectory_generators.CameraPose) -> np.ndarray:
+        features, hom_2d = self._compute_sorted_projections(camera_pose)
+        frame, _ = self._apply_painters_algorithm(features, hom_2d)
+        return frame
+    
+    def to_traj_gt(self, frame_idx: int, camera_pose: trajectory_generators.CameraPose) -> Dict[str, Any]:
+        return {
+                    "frame_id": frame_idx, 
+                    "R_world": camera_pose.R_world.tolist(), 
+                    "C_world": camera_pose.t_world.tolist()
+                }
+
+
+    def run(self, output_dir: Path, fps: int) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
-        masks_dir = output_dir / "masks"
-        masks_dir.mkdir(parents=True, exist_ok=True)
-        
+        with open(output_dir / "camera_intrinsics.json", "w") as f:
+            json.dump(self.camera.get_intrinsics_dict(), f, indent=1)
+
+        with open(output_dir / "trajectory_gt.json", "w") as f:
+            trajectory_gt = [self.to_traj_gt(idx, camera_pose) for idx, camera_pose in enumerate(self.trajectory)]
+            json.dump(trajectory_gt, f, indent=1)
+
+        frames_observations: list[FrameObservations] = []
+        for idx, camera_pose in enumerate(self.trajectory):
+            frame_obs = self.generate_observations(camera_pose)
+            frames_observations.append(FrameObservations(idx, frame_obs))
+        with open(output_dir / "frames_observation_nominal.json", "w") as f:
+            frames_observation_nominal = self.key_frame_obs_matcher.find_matches(frames_observations)
+            matches_dict = [dataclasses.asdict(match) for match in frames_observation_nominal]
+            json.dump(matches_dict, f, separators=(',', ':'))
+
         video_path = output_dir / "trajectory_simulation.mp4"
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         out = cv2.VideoWriter(
             str(video_path),
             fourcc,
-            float(self.trajectory_gen.fps),
+            float(fps),
             (self.camera.width, self.camera.height),
         )
 
-        poses = self.trajectory_gen.generate_square_trajectory()
-        trajectory_gt = []
-        perfect_tracks = []
-
-        for frame_idx, camera_pose in enumerate(poses):
-            frame, observations, mask = self.render_frame(camera_pose)
+        for camera_pose in self.trajectory:
+            frame = self.render_frame(camera_pose)
             out.write(frame)
-            
-            np.save(masks_dir / f"mask_{frame_idx:04d}.npy", mask)
-
-            trajectory_gt.append(
-                {"frame_id": frame_idx, "R_cw": camera_pose.R_cw.tolist(), "t_cw": camera_pose.t_cw.tolist()}
-            )
-
-            perfect_tracks.append({"frame_id": frame_idx, "observations": observations})
-
         out.release()
 
-        intrinsics_data = self.camera.get_intrinsics_dict()
-        intrinsics_data["trajectory"] = trajectory_gt
-
-        with open(output_dir / "camera_intrinsics.json", "w") as f:
-            json.dump(intrinsics_data, f, indent=1)
-
-        with open(output_dir / "perfect_tracks.json", "w") as f:
-            json.dump(perfect_tracks, f, indent=1)
 
 def main() -> None:
     camera = Camera(fx=2400.0, fy=2400.0, cx=960.0, cy=540.0, width=1920, height=1080)
-    scene = Scene(num_points=5000)
-    trajectory_gen = TrajectoryGenerator(fps=30, velocity=2.0)
-    simulator = Simulator(camera, scene, trajectory_gen)
+    world = scene.Scene(num_features=30000, object_width=0.5, world_boundary=50).get_world()
+    fps = 30
+    traj = trajectory_generators.SquareTrajectoryNonAligned(fps, velocity=4.0, turn_duration=2.0, forward_duration=4.0).generate()
+    keyframe_obs = KeyframeObservationMatcher(step=7)
+    simulator = Simulator(camera, world, traj, keyframe_obs)
+    
     out_dir = Path(__file__).resolve().parent / "out"
-    simulator.run(out_dir)
+    simulator.run(out_dir, fps)
 
 if __name__ == "__main__":
     main()

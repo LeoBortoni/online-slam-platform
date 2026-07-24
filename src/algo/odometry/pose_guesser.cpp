@@ -1,9 +1,11 @@
 #include "algo/odometry/pose_guesser.h"
 
 #include <optional>
+#include <iostream>
 
 #include <opencv2/core/eigen.hpp>
 #include <Eigen/Core>
+#include <fmt/format.h>
 
 #include "algo/core.h"
 
@@ -29,6 +31,7 @@ namespace algo
 
         if (E.empty())
         {
+            std::cout << fmt::format("[PoseGuesser] Empty essential matrix.") << std::endl;
             return std::nullopt;
         }
 
@@ -37,6 +40,7 @@ namespace algo
 
         if (inliers_count == 0)
         {
+            std::cout << fmt::format("[PoseGuesser] recoverPose inliers equals 0") << std::endl;
             return std::nullopt;
         }
 

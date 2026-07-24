@@ -1,7 +1,7 @@
 find_package(nlohmann_json REQUIRED)
 
 add_library(services 
-            load_simulator.h
+            deserializer.h
             serializer.h 
             serializer.cpp)
 

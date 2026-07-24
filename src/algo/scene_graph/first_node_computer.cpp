@@ -40,6 +40,14 @@ namespace algo
 
                 return node;
             }
+            else if (!initial_geometry.has_value())
+            {
+                std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {} failed with no result", curr, next) << std::endl;
+            }
+            else
+            {
+                std::cout << fmt::format("[FirstNodeComputer] Evaluating {} -> {} failed with no min amount of pts: {}", curr, next, initial_geometry->pts_3d.cols()) << std::endl;
+            }
         }
 
         return std::nullopt;
