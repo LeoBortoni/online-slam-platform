@@ -1,13 +1,10 @@
 #include "services/serializer.h"
-
 #include <fstream>
 #include <string>
 #include <vector>
 #include <stdexcept>
-
 #include <Eigen/Dense>
 #include <nlohmann/json.hpp>
-
 #include "algo/frames_observation.h"
 
 namespace services
@@ -19,26 +16,49 @@ namespace services
         {
             if (j_mat.empty())
             {
-                int rows = MatrixType::RowsAtCompileTime == Eigen::Dynamic ? 0 : MatrixType::RowsAtCompileTime;
-                return MatrixType(rows, 0);
+                Eigen::Index r = MatrixType::RowsAtCompileTime == Eigen::Dynamic ? 0 : MatrixType::RowsAtCompileTime;
+                Eigen::Index c = MatrixType::ColsAtCompileTime == Eigen::Dynamic ? 0 : MatrixType::ColsAtCompileTime;
+                return MatrixType(r, c);
             }
 
-            size_t rows = j_mat.size();
-            size_t cols = j_mat[0].size();
+            size_t json_rows = j_mat.size();
+            size_t json_cols = j_mat[0].size();
 
-            int actual_rows = MatrixType::RowsAtCompileTime == Eigen::Dynamic ? rows : MatrixType::RowsAtCompileTime;
-            MatrixType mat(actual_rows, cols);
+            bool rows_match = (MatrixType::RowsAtCompileTime == Eigen::Dynamic || static_cast<size_t>(MatrixType::RowsAtCompileTime) == json_rows);
+            bool cols_match = (MatrixType::ColsAtCompileTime == Eigen::Dynamic || static_cast<size_t>(MatrixType::ColsAtCompileTime) == json_cols);
 
-            for (size_t r = 0; r < rows; ++r)
+            if (rows_match && cols_match)
             {
-                const nlohmann::json &j_row = j_mat[r];
-                for (size_t c = 0; c < cols; ++c)
+                MatrixType mat(json_rows, json_cols);
+                for (size_t r = 0; r < json_rows; ++r)
                 {
-                    mat(r, c) = j_row[c].get<typename MatrixType::Scalar>();
+                    const nlohmann::json &j_row = j_mat[r];
+                    for (size_t c = 0; c < json_cols; ++c)
+                    {
+                        mat(r, c) = j_row[c].get<typename MatrixType::Scalar>();
+                    }
                 }
+                return mat;
             }
 
-            return mat;
+            bool trans_rows_match = (MatrixType::RowsAtCompileTime == Eigen::Dynamic || static_cast<size_t>(MatrixType::RowsAtCompileTime) == json_cols);
+            bool trans_cols_match = (MatrixType::ColsAtCompileTime == Eigen::Dynamic || static_cast<size_t>(MatrixType::ColsAtCompileTime) == json_rows);
+
+            if (trans_rows_match && trans_cols_match)
+            {
+                MatrixType mat(json_cols, json_rows);
+                for (size_t r = 0; r < json_rows; ++r)
+                {
+                    const nlohmann::json &j_row = j_mat[r];
+                    for (size_t c = 0; c < json_cols; ++c)
+                    {
+                        mat(c, r) = j_row[c].get<typename MatrixType::Scalar>();
+                    }
+                }
+                return mat;
+            }
+
+            throw std::runtime_error("JSON dimensions do not match Eigen matrix dimensions");
         }
     }
 

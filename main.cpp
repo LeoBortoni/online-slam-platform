@@ -60,10 +60,10 @@ int main(int argc, char *argv[])
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
-    // std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(sim_fobs_file);
+    std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(sim_fobs_file);
     std::vector<algo::FramesObsevation> frames_observations = algo::ToFramesObservation(video_frame_data, video_frames_match);
     std::cout << "Starts reconstruction" << std::endl;
-    auto res2 = video_reconstructor.Reconstruct(intrinsics, frames_observations);
+    auto res2 = video_reconstructor.Reconstruct(intrinsics, simulator_fobs);
     std::cout << "Ends reconstruction" << std::endl;
     visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
 

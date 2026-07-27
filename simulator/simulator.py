@@ -128,17 +128,6 @@ class Simulator:
         
         return valid_indices[valid_uv]
 
-    def _draw_patch(self, frame: np.ndarray, mask: np.ndarray, feature: scene.SceneFeature, u: int, v: int, s: int) -> None:
-        hs = s // 2
-        y1, y2 = v - hs, v - hs + s
-        x1, x2 = u - hs, u - hs + s
-
-        patch = cv2.resize(feature.pattern, (s, s), interpolation=cv2.INTER_LINEAR)
-        patch_color = cv2.cvtColor(patch, cv2.COLOR_GRAY2BGR)
-
-        frame[y1:y2, x1:x2] = np.maximum(frame[y1:y2, x1:x2], patch_color) # testar sem isso
-        mask[y1:y2, x1:x2][patch > 0] = feature.feature_id
-
     def _compute_sorted_projections(self, camera_pose: trajectory_generators.CameraPose) -> tuple[list, np.ndarray]:
         world_pts_3d = np.array([f.pt3d for f in self.world.features], dtype=np.float64)
         world_hom_2d = self.camera.project(world_pts_3d, camera_pose)
@@ -155,39 +144,97 @@ class Simulator:
 
         return sorted_features, sorted_hom_2d
 
-    def _apply_painters_algorithm(self, features: list, hom_2d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        hom_normalized = hom_2d[:, :2] / hom_2d[:, 2:3]
-        projected_width = self.camera.fx * self.world.object_width / hom_2d[:, 2]
+    def _draw_patch(self, frame: np.ndarray, mask: np.ndarray, feature: scene.SceneFeature, corners_2d: np.ndarray) -> None:
+        x_min = int(np.floor(np.min(corners_2d[:, 0])))
+        x_max = int(np.ceil(np.max(corners_2d[:, 0])))
+        y_min = int(np.floor(np.min(corners_2d[:, 1])))
+        y_max = int(np.ceil(np.max(corners_2d[:, 1])))
 
+        x_min = max(0, x_min)
+        y_min = max(0, y_min)
+        x_max = min(frame.shape[1], x_max)
+        y_max = min(frame.shape[0], y_max)
+
+        if x_max <= x_min or y_max <= y_min:
+            return
+
+        roi_w = x_max - x_min
+        roi_h = y_max - y_min
+
+        h, w = feature.pattern.shape
+        src_corners = np.array([
+            [0, 0],
+            [w, 0],
+            [w, h],
+            [0, h]
+        ], dtype=np.float32)
+        
+        dst_corners = corners_2d.astype(np.float32)
+        local_dst_corners = dst_corners - np.array([x_min, y_min], dtype=np.float32)
+
+        M = cv2.getPerspectiveTransform(src_corners, local_dst_corners)
+
+        patch_color = cv2.cvtColor(feature.pattern, cv2.COLOR_GRAY2BGR)
+        warped_patch = cv2.warpPerspective(patch_color, M, (roi_w, roi_h))
+
+        patch_mask = (feature.pattern > 0).astype(np.uint8)
+        warped_mask = cv2.warpPerspective(patch_mask, M, (roi_w, roi_h), flags=cv2.INTER_NEAREST) > 0
+
+        frame_roi = frame[y_min:y_max, x_min:x_max]
+        mask_roi = mask[y_min:y_max, x_min:x_max]
+
+        frame_roi[warped_mask] = warped_patch[warped_mask]
+        mask_roi[warped_mask] = feature.feature_id
+
+    def _apply_painters_algorithm(self, features: list, hom_2d: np.ndarray, camera_pose: trajectory_generators.CameraPose) -> tuple[np.ndarray, np.ndarray, dict]:
         frame = np.zeros((self.camera.height, self.camera.width, 3), dtype=np.uint8)
         mask = np.full((self.camera.height, self.camera.width), -1, dtype=np.int32)
-
+        
+        hw = self.world.object_width / 2.0
+        projected_corners = {}
+        
         for i in range(len(features)):
-            u = hom_normalized[i, 0]
-            v = hom_normalized[i, 1]
-            self._draw_patch(frame, mask, features[i], int(u), int(v), int(projected_width[i]))
+            pt3d = features[i].pt3d
+            corners_3d = np.array([
+                [pt3d[0] - hw, pt3d[1] - hw, pt3d[2]],
+                [pt3d[0] + hw, pt3d[1] - hw, pt3d[2]],
+                [pt3d[0] + hw, pt3d[1] + hw, pt3d[2]],
+                [pt3d[0] - hw, pt3d[1] + hw, pt3d[2]]
+            ], dtype=np.float64)
+            
+            corners_hom = self.camera.project(corners_3d, camera_pose)
+            
+            if np.any(corners_hom[:, 2] <= 0):
+                continue
+                
+            corners_2d = corners_hom[:, :2] / corners_hom[:, 2:3]
+            self._draw_patch(frame, mask, features[i], corners_2d)
+            projected_corners[features[i].feature_id] = corners_2d
 
-        return frame, mask
+        return frame, mask, projected_corners
 
     def generate_observations(self, camera_pose: trajectory_generators.CameraPose) -> list[FrameObservation]:
         features, hom_2d = self._compute_sorted_projections(camera_pose)
-        _, mask = self._apply_painters_algorithm(features, hom_2d)
+        _, mask, projected_corners = self._apply_painters_algorithm(features, hom_2d, camera_pose)
         
         visible_identifiers = np.unique(mask)
-        hom_normalized = hom_2d[:, :2] / hom_2d[:, 2:3]
-
         observations = []
-        for i in range(len(features)):
-            if features[i].feature_id in visible_identifiers:
-                u = hom_normalized[i, 0]
-                v = hom_normalized[i, 1]
-                observations.append(FrameObservation(features[i].feature_id, u, v))
+        
+        for feature_id in visible_identifiers:
+            if feature_id == -1:
+                continue
+                
+            corners = projected_corners[feature_id]
+            for corner in corners:
+                x = int(round(corner[0]))
+                y = int(round(corner[1]))
+                observations.append(FrameObservation(feature_id, x, y))
 
         return observations
 
     def render_frame(self, camera_pose: trajectory_generators.CameraPose) -> np.ndarray:
         features, hom_2d = self._compute_sorted_projections(camera_pose)
-        frame, _ = self._apply_painters_algorithm(features, hom_2d)
+        frame, _, _ = self._apply_painters_algorithm(features, hom_2d, camera_pose)
         return frame
     
     def to_traj_gt(self, frame_idx: int, camera_pose: trajectory_generators.CameraPose) -> Dict[str, Any]:
@@ -225,9 +272,13 @@ class Simulator:
             (self.camera.width, self.camera.height),
         )
 
-        for camera_pose in self.trajectory:
+        total_frames = len(self.trajectory)
+        for i, camera_pose in enumerate(self.trajectory):
             frame = self.render_frame(camera_pose)
             out.write(frame)
+            percentage = (i + 1) / total_frames * 100
+            print(f"\r{percentage:.2f}%", end="", flush=True)
+        print()
         out.release()
 
 

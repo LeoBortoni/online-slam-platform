@@ -29,6 +29,15 @@ namespace visualizer
 
         rec.log("reconstruction", rerun::ViewCoordinates::RDF);
 
+        std::vector<rerun::Position3D> axis_origins = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+        std::vector<rerun::Vector3D> axis_vectors = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+        std::vector<rerun::Color> axis_colors = {rerun::Color(255, 0, 0), rerun::Color(0, 255, 0), rerun::Color(0, 0, 255)};
+
+        rec.log("reconstruction/reference_system",
+                rerun::Arrows3D::from_vectors(axis_vectors)
+                    .with_origins(axis_origins)
+                    .with_colors(axis_colors));
+
         std::vector<rerun::Position3D> point_cloud;
         point_cloud.reserve(repo->GetAllTracks().size());
 
