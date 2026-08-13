@@ -163,6 +163,7 @@ namespace algo
             node1.camera_pose, node2.camera_pose, unknown_pts1, unknown_pts2);
 
         const Eigen::Matrix3Xd &novel_pts3d = triangulation_result.novel_pts3d;
+        std::cout << fmt::format("[NodeSequenceComputer] Triangulated Novel pts: {}", novel_pts3d.cols()) << std::endl;
 
         if (novel_pts3d.cols() > 0)
         {

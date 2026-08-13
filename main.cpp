@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
 {
     auto video_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "trajectory_simulation.mp4").string();
     auto intrinsics_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
-    auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_nominal.json").string();
+    auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "f_obs_matches_nominal.json").string();
 
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);

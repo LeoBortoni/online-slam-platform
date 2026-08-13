@@ -22,11 +22,8 @@ namespace algo
             const SceneNode &node_1 = graph->GetNode(id_1);
 
             std::cout << fmt::format("[GraphSequencer] Preparing sequence from Frame {} to Frame {}", id_1, id_2) << std::endl;
-            std::cout << fmt::format("[GraphSequencer] Input Match Feature Count: {}", obs.pts2d_1.cols()) << std::endl;
 
-            std::optional<SceneNode> node_2_result = node_sequence_computer_.Next(
-                node_1,
-                obs);
+            std::optional<SceneNode> node_2_result = node_sequence_computer_.Next(node_1, obs);
 
             if (!node_2_result)
             {

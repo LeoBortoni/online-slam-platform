@@ -1,20 +1,7 @@
+import core
+
 import cv2
 import numpy as np
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import List
-
-@dataclass
-class SceneFeature:
-    feature_id: int
-    pt3d: np.ndarray
-    pattern: np.ndarray
-
-@dataclass
-class World:
-    features: List[SceneFeature]
-    world_boundary: float
-    object_width: float
 
 class Scene:
     def __init__(self, num_features: int, object_width: float, world_boundary: int, patch_size = (64,64)) -> None:
@@ -41,8 +28,8 @@ class Scene:
             
         self._features = []
         for i in range(num_features):
-            self._features.append(SceneFeature(feature_id=i, pt3d=features_coordinates[i], pattern=patterns[i]))
-        self._world = World(self._features, float(world_boundary), object_width)
+            self._features.append(core.SceneFeature(feature_id=i, pt3d=features_coordinates[i], pattern=patterns[i]))
+        self._world = core.World(self._features, float(world_boundary), object_width)
 
-    def get_world(self) -> World:
+    def get_world(self) -> core.World:
         return self._world

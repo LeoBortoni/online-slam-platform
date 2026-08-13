@@ -16,7 +16,15 @@ add_executable(app main.cpp)
 target_link_libraries(
   app
   PUBLIC 
-    algo
-    visualizer
-    services)
+  algo
+  visualizer
+  services)
+
+add_executable(app_simulator main_simulator.cpp)
+target_link_libraries(
+  app_simulator
+  PUBLIC 
+  algo
+  visualizer
+  services)
     

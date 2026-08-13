@@ -7,6 +7,9 @@
       "binaryDir": "${sourceDir}/out/build/${presetName}",
       "generator": "Ninja",
       "toolchainFile": "$env{VCPKG_USER}/scripts/buildsystems/vcpkg.cmake",
+      "environment": {
+        "VCPKG_VISUAL_STUDIO_PATH": "C:/Program Files/Microsoft Visual Studio/2022/Community"
+      },
       "cacheVariables": {
         "VCPKG_INSTALLED_DIR": "${sourceDir}/out/vcpkg_installed",
         "CMAKE_C_COMPILER": "cl.exe",
@@ -44,7 +47,6 @@
         "CMAKE_BUILD_TYPE": "Release"
       }
     }
-
   ],
   "buildPresets": [
     {
@@ -74,6 +76,5 @@
       "name": "test-windows-release",
       "configurePreset": "windows-release"
     }
-
   ]
 }

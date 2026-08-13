@@ -1,4 +1,5 @@
-import cv2
+import core
+
 import numpy as np
 from dataclasses import dataclass
 from abc import ABC, abstractmethod
@@ -38,14 +39,9 @@ def Rz(theta_rad: float):
         )
     return R
 
-@dataclass
-class CameraPose:
-    R_world: np.ndarray
-    t_world: np.ndarray
-
 class Trajectory(ABC):
     @abstractmethod
-    def generate(self) -> list[CameraPose]:
+    def generate(self) -> list[core.CameraPose]:
         pass
 
 class PlanarSquareTrajectory(Trajectory):
@@ -69,21 +65,14 @@ class PlanarSquareTrajectory(Trajectory):
         new_theta = state.theta + angular_velocity * self._dt
         return self.KinematicState(x=new_x, y=state.y, z=new_z, theta=new_theta)
 
-    def _compute_camera_pose(self, state: KinematicState) -> CameraPose:
+    def _compute_camera_pose(self, state: KinematicState) -> core.CameraPose:
         """
         Camera pose result in world coordinates.
         """
         # Rotate in y-axis, because the trajectory plain is xz.
-        R_world = np.array(
-            [
-                [math.cos(state.theta), 0.0, math.sin(state.theta)],
-                [0.0, 1.0, 0.0],
-                [-math.sin(state.theta), 0.0, math.cos(state.theta)],
-            ],
-            dtype=np.float64,
-        )
+        R_world = Ry(state.theta)
         t_world = np.array([[state.x], [state.y], [state.z]], dtype=np.float64)
-        return CameraPose(R_world=R_world, t_world=t_world)
+        return core.CameraPose(R_world=R_world, t_world=t_world)
 
     def _move_forward(self, state: KinematicState, duration_seconds: float) -> list[KinematicState]:
         steps = int(duration_seconds * self._fps)
@@ -107,7 +96,7 @@ class PlanarSquareTrajectory(Trajectory):
             
         return segment_states
 
-    def generate(self) -> list[CameraPose]:
+    def generate(self) -> list[core.CameraPose]:
         """
         Camera pose result in world coordinates.
         """
@@ -130,17 +119,20 @@ class PlanarSquareTrajectory(Trajectory):
             
         return camera_trajectory
     
-class SquareTrajectoryNonAligned(Trajectory):
-    def __init__(self, fps: int, velocity: float, turn_duration: float = 2.0, forward_duration: float = 3.0) -> None:
-        self._planar_square_trajectory: list[CameraPose] = PlanarSquareTrajectory(fps, velocity, turn_duration, forward_duration).generate()
+class RotateSquareTrajectory(Trajectory):
+    def __init__(self, fps: int, velocity: float, turn_duration: float, forward_duration: float, rx_degree: float, ry_degree: float, rz_degree: float) -> None:
+        self._planar_square_trajectory: list[core.CameraPose] = PlanarSquareTrajectory(fps, velocity, turn_duration, forward_duration).generate()
+        Rx_ = Rx(math.radians(rx_degree))
+        Ry_ = Ry(math.radians(ry_degree))
+        Rz_ = Rz(math.radians(rz_degree))
+        self.R = Rx_ @ Ry_ @ Rz_
     
-    def generate(self) -> list[CameraPose]:
+    def generate(self) -> list[core.CameraPose]:
         rotated_trajectory = []
-        R_new = Rz(math.radians(40))
         for t in self._planar_square_trajectory:
-            Ri = R_new@t.R_world
-            Ti = (R_new@t.t_world)
-            rotated_trajectory.append(CameraPose(R_world=Ri, t_world=Ti))
+            Ri = t.R_world
+            Ti = (self.R @ t.t_world)
+            rotated_trajectory.append(core.CameraPose(R_world=Ri, t_world=Ti))
         return rotated_trajectory
     
 if __name__ == "__main__":
@@ -243,6 +235,6 @@ if __name__ == "__main__":
 
     traj = PlanarSquareTrajectory(30, 8, 3, 5).generate()
     ax = plot_all(traj)
-    traj_rotated = SquareTrajectoryNonAligned(30, 4, 2, 4).generate()
+    traj_rotated = RotateSquareTrajectory(30, 4, 2, 4, 20, 15, 0).generate()
     plot_all(traj_rotated, ax, "green")
     plt.show()
