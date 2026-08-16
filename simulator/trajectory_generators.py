@@ -134,7 +134,42 @@ class RotateSquareTrajectory(Trajectory):
             Ti = (self.R @ t.t_world)
             rotated_trajectory.append(core.CameraPose(R_world=Ri, t_world=Ti))
         return rotated_trajectory
-    
+
+class SpiralTrajectory(Trajectory):
+    """
+    Helix around the y axis: circles on the xz plane while y goes from y_start to y_end,
+    camera looking along the direction of motion.
+    World +y is down on the screen, so a top to down spiral has y_start < y_end.
+    """
+
+    def __init__(self, fps: int, radius: float, y_start: float, y_end: float,
+                 revolutions: float, angular_velocity_degree: float) -> None:
+        self._radius = radius
+        self._y_start = y_start
+        self._y_end = y_end
+        angular_velocity = math.radians(angular_velocity_degree)
+        self._steps = max(int(round(revolutions * 2.0 * math.pi / angular_velocity * fps)), 2)
+        self._azimuth_step = angular_velocity / fps
+
+    def _compute_camera_pose(self, azimuth: float, y: float) -> core.CameraPose:
+        t_world = np.array([[self._radius * math.sin(azimuth)],
+                            [y],
+                            [self._radius * math.cos(azimuth)]], dtype=np.float64)
+        R_world = Ry(azimuth + math.pi / 2.0) # optical axis tangent to the circle
+        return core.CameraPose(R_world=R_world, t_world=t_world)
+
+    def generate(self) -> list[core.CameraPose]:
+        """
+        Camera pose result in world coordinates.
+        """
+        camera_trajectory = []
+        for i in range(self._steps):
+            descent_ratio = i / (self._steps - 1)
+            y = self._y_start + descent_ratio * (self._y_end - self._y_start)
+            camera_trajectory.append(self._compute_camera_pose(i * self._azimuth_step, y))
+
+        return camera_trajectory
+
 if __name__ == "__main__":
     def plot_frustum(ax, t_world: np.ndarray, R_world: np.ndarray, scale: float = 0.5) -> None:
         local_vertices = np.array([
@@ -237,4 +272,8 @@ if __name__ == "__main__":
     ax = plot_all(traj)
     traj_rotated = RotateSquareTrajectory(30, 4, 2, 4, 20, 15, 0).generate()
     plot_all(traj_rotated, ax, "green")
+
+    traj_spiral = SpiralTrajectory(fps=30, radius=12.0, y_start=-10.0, y_end=10.0,
+                                   revolutions=1.25, angular_velocity_degree=20.0).generate()
+    plot_all(traj_spiral, color="magenta")
     plt.show()

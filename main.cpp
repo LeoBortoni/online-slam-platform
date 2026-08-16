@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
 
     algo::OrbFeauturesDetector features_detector(2000);
     algo::FrameProcessor frame_processor(features_detector, false);
-    algo::VideoProcessor video_processor(frame_processor, 7);
+    algo::VideoProcessor video_processor(frame_processor, 5);
     algo::FeaturesMatcher features_matcher;
     algo::VideoFeaturesMatcher video_features_matcher(features_matcher);
 
@@ -62,15 +62,23 @@ int main(int argc, char *argv[])
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
     std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(sim_fobs_file);
     std::vector<algo::FramesObsevation> frames_observations = algo::ToFramesObservation(video_frame_data, video_frames_match);
-    std::cout << "Starts reconstruction" << std::endl;
-    auto res2 = video_reconstructor.Reconstruct(intrinsics, simulator_fobs);
-    std::cout << "Ends reconstruction" << std::endl;
-    visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
 
-    auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
-    auto output_frames_observation = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_result.json").string();
-    services::SerializeGraph(res2.value().get(), output_graph);
-    services::SerializeFramesObservation(frames_observations, output_frames_observation);
+    try
+    {
+        std::cout << "Starts reconstruction" << std::endl;
+        auto res2 = video_reconstructor.Reconstruct(intrinsics, frames_observations);
+        std::cout << "Ends reconstruction" << std::endl;
+        visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
+
+        auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
+        auto output_frames_observation = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_result.json").string();
+        services::SerializeGraph(res2.value().get(), output_graph);
+        services::SerializeFramesObservation(frames_observations, output_frames_observation);
+    }
+    catch (std::exception e)
+    {
+        std::cout << std::format("[Main] Exception: {}", e.what()) << std::endl;
+    }
 
     return 0;
 }

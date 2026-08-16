@@ -17,51 +17,6 @@ namespace services
 {
     namespace
     {
-        std::string Base64Encode(const uint8_t *data, size_t length)
-        {
-            static const char encode_table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-            std::string out;
-            size_t val = 0;
-            int valb = -6;
-
-            for (size_t i = 0; i < length; i++)
-            {
-                val = (val << 8) + data[i];
-                valb += 8;
-                while (valb >= 0)
-                {
-                    out.push_back(encode_table[(val >> valb) & 0x3F]);
-                    valb -= 6;
-                }
-            }
-
-            if (valb > -6)
-            {
-                out.push_back(encode_table[((val << 8) >> (valb + 8)) & 0x3F]);
-            }
-
-            while (out.size() % 4)
-            {
-                out.push_back('=');
-            }
-
-            return out;
-        }
-
-        template <typename Derived>
-        nlohmann::json SerializeEigenMatrix2(const Eigen::MatrixBase<Derived> &mat)
-        {
-            nlohmann::json j;
-            j["rows"] = mat.rows();
-            j["cols"] = mat.cols();
-
-            const uint8_t *byte_ptr = reinterpret_cast<const uint8_t *>(mat.derived().data());
-            size_t byte_size = static_cast<size_t>(mat.size()) * sizeof(typename Derived::Scalar);
-
-            j["data"] = Base64Encode(byte_ptr, byte_size);
-            return j;
-        }
-
         template <typename Derived>
         nlohmann::json SerializeEigenMatrix(const Eigen::MatrixBase<Derived> &mat)
         {
@@ -152,8 +107,6 @@ namespace services
             j_obs["frame2_id"] = obs.frame2_id;
             j_obs["pts2d_1"] = SerializeEigenMatrix(obs.pts2d_1);
             j_obs["pts2d_2"] = SerializeEigenMatrix(obs.pts2d_2);
-            j_obs["d1"] = SerializeEigenMatrix2(obs.d1);
-            j_obs["d2"] = SerializeEigenMatrix2(obs.d2);
 
             root.push_back(j_obs);
         }
