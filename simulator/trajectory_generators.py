@@ -147,9 +147,8 @@ class SpiralTrajectory(Trajectory):
         self._radius = radius
         self._y_start = y_start
         self._y_end = y_end
-        angular_velocity = math.radians(angular_velocity_degree)
-        self._steps = max(int(round(revolutions * 2.0 * math.pi / angular_velocity * fps)), 2)
-        self._azimuth_step = angular_velocity / fps
+        self._total_azimuth = revolutions * 2.0 * math.pi
+        self._steps = max(int(round(self._total_azimuth * fps / math.radians(angular_velocity_degree))), 2)
 
     def _compute_camera_pose(self, azimuth: float, y: float) -> core.CameraPose:
         t_world = np.array([[self._radius * math.sin(azimuth)],
@@ -164,9 +163,10 @@ class SpiralTrajectory(Trajectory):
         """
         camera_trajectory = []
         for i in range(self._steps):
-            descent_ratio = i / (self._steps - 1)
-            y = self._y_start + descent_ratio * (self._y_end - self._y_start)
-            camera_trajectory.append(self._compute_camera_pose(i * self._azimuth_step, y))
+            progress = i / (self._steps - 1)
+            azimuth = progress * self._total_azimuth
+            y = self._y_start + progress * (self._y_end - self._y_start)
+            camera_trajectory.append(self._compute_camera_pose(azimuth, y))
 
         return camera_trajectory
 
