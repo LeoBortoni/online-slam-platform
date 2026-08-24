@@ -54,79 +54,40 @@ class Simulator:
         self.trajectory = trajectory
         self.key_frame_matcher = key_frame_matcher
         self.closeness_z_threshold = 0.5
-        self.minimum_visible_width = 35.0
+        self.minimum_visible_width = 20.0
+        self._world_corners_3d = np.array([f.corners_3d for f in world.features], dtype=np.float64).reshape(-1, 3)
 
-    def _get_sorted_visible_features(self, camera_pose: core.CameraPose, word: core.World) -> list[core.SceneFeature]:
+    @dataclasses.dataclass
+    class VisibleFeature:
+        feature: core.SceneFeature
+        corners_2d: np.ndarray
+
+    def _get_sorted_visible_features(self, camera_pose: core.CameraPose) -> list[VisibleFeature]:
         """
         Features are provided from the farthest to closest. So that can be easily drawed.
         """
-        def filter_framed_projections(hom_2d: np.ndarray, object_width: float) -> np.ndarray:
-            z = hom_2d[:, 2]
-            valid_z = z > self.closeness_z_threshold # too close to camera center is negletible.
-            
-            s = np.zeros_like(z)
-            s[valid_z] = self.camera.fx * object_width / z[valid_z] # assumes features to be a plane square
-            valid_s = s >= self.minimum_visible_width # width/height pixel size. valid only projected objects grater than this value (object starts to be seen in horizon)
-            
-            combined_mask = valid_z & valid_s
-            valid_indices = np.where(combined_mask)[0]
-            
-            u = hom_2d[valid_indices, 0] / z[valid_indices]
-            v = hom_2d[valid_indices, 1] / z[valid_indices]
-            s_valid = s[valid_indices]
-            
-            u_int = u.astype(np.int32)
-            v_int = v.astype(np.int32)
-            s_int = s_valid.astype(np.int32)
-            half_size = s_int // 2
-            
-            valid_uv = (
-                (u_int - half_size >= 0)
-                & (u_int + half_size + 1 < self.camera.width)
-                & (v_int - half_size >= 0)
-                & (v_int + half_size + 1 < self.camera.height)
-            )
-            
-            return valid_indices[valid_uv]
+        corners_hom = self.camera.project(self._world_corners_3d, camera_pose).reshape(-1, 4, 3)
+        depths = corners_hom[:, :, 2]
+        in_front = np.all(depths > self.closeness_z_threshold, axis=1)
+        in_front_idxs = np.where(in_front)[0]
 
-        def sort_projections(hom_pts: np.ndarray):
-            z = hom_pts[:, 2]
-            sorted_indices = np.argsort(z)[::-1]
-            return sorted_indices
+        corners_2d = corners_hom[in_front_idxs, :, :2] / depths[in_front_idxs][:, :, None]
+        u = corners_2d[:, :, 0]
+        v = corners_2d[:, :, 1]
 
-        world_pts_3d = np.array([f.pt3d for f in word.features], dtype=np.float64)
-        world_hom_2d = self.camera.project(world_pts_3d, camera_pose)
-        framed_idxs = filter_framed_projections(world_hom_2d, self.world.object_width)
-        sorted_idxs = sort_projections(world_hom_2d[framed_idxs])
-        good_projections_idxs = framed_idxs[sorted_idxs]
+        framed = (np.all(u >= 0, axis=1) & np.all(u + 1 < self.camera.width, axis=1)
+                  & np.all(v >= 0, axis=1) & np.all(v + 1 < self.camera.height, axis=1))
 
-        sorted_features = [self.world.features[i] for i in good_projections_idxs]
-        return sorted_features
+        thickness = np.zeros(len(corners_2d))
+        for i in np.where(framed)[0]:
+            centered = corners_2d[i] - corners_2d[i].mean(axis=0)
+            H = centered.T @ centered
+            # smaller eigenvalue is the pattern thickness
+            thickness[i] = np.sqrt(np.linalg.eigvalsh(H)[0])
+        kept = np.where(thickness >= self.minimum_visible_width)[0]
 
-    @dataclasses.dataclass
-    class FeatureCorner:
-        feature_id: int
-        corners_2d: np.ndarray
-
-    def _project_features_corners(self, features: list[core.SceneFeature], camera_pose: core.CameraPose) -> list[FeatureCorner]:
-        hw = self.world.object_width / 2.0
-        features_corners = []
-        for feature in features:
-            pt3d = feature.pt3d
-            # features are defined here as being planar with the xy plane
-            corners_3d = np.array([
-                [pt3d[0] - hw, pt3d[1] - hw, pt3d[2]],
-                [pt3d[0] + hw, pt3d[1] - hw, pt3d[2]],
-                [pt3d[0] + hw, pt3d[1] + hw, pt3d[2]],
-                [pt3d[0] - hw, pt3d[1] + hw, pt3d[2]]
-            ], dtype=np.float64)
-            corners_hom = self.camera.project(corners_3d, camera_pose)
-            if np.any(corners_hom[:, 2] <= self.closeness_z_threshold):
-                continue
-            corners_2d = corners_hom[:, :2] / corners_hom[:, 2:3]
-            features_corners.append(self.FeatureCorner(feature.feature_id, corners_2d))
-
-        return features_corners
+        farthest_first = kept[np.argsort(depths[in_front_idxs][kept].mean(axis=1))[::-1]]
+        return [self.VisibleFeature(self.world.features[in_front_idxs[i]], corners_2d[i]) for i in farthest_first]
 
     def _compute_feature_homography(self, original_feature_size: tuple[int,int], projected_corners: np.ndarray) -> np.ndarray:
         get_src_corners = lambda h,w: np.array([ [0, 0], [w, 0], [w, h], [0, h] ], dtype=np.float32)
@@ -138,26 +99,21 @@ class Simulator:
         H = get_homography(src_corners, local_dst_corners)
         return H
 
-    @dataclasses.dataclass
-    class FeatureProjection:
-        homography: np.ndarray
-        feature: core.SceneFeature
-        projected_corners: np.ndarray
-
-    def _get_frame_feature_mask(self, features_projections: list[FeatureProjection]) -> tuple[np.ndarray, np.ndarray]:
+    def _get_frame_feature_mask(self, visible_features: list[VisibleFeature]) -> tuple[np.ndarray, np.ndarray]:
         frame_mask = np.full((self.camera.height, self.camera.width), -1, dtype=np.int32)
         frame = np.zeros(frame_mask.shape, dtype=np.uint8)
 
-        for f in features_projections:
+        for f in visible_features:
             feature = f.feature
-            x_min = int(np.floor(np.min(f.projected_corners[:, 0])))
-            y_min = int(np.floor(np.min(f.projected_corners[:, 1])))
-            x_max = int(np.floor(np.max(f.projected_corners[:, 0])))
-            y_max = int(np.floor(np.max(f.projected_corners[:, 1])))
-            
+            x_min = int(np.floor(np.min(f.corners_2d[:, 0])))
+            y_min = int(np.floor(np.min(f.corners_2d[:, 1])))
+            x_max = int(np.floor(np.max(f.corners_2d[:, 0])))
+            y_max = int(np.floor(np.max(f.corners_2d[:, 1])))
+
             projected_w = x_max - x_min
             projected_h = y_max - y_min
-            warped_pattern = cv2.warpPerspective(feature.pattern, f.homography, (projected_w, projected_h))
+            homography = self._compute_feature_homography(feature.pattern.shape, f.corners_2d)
+            warped_pattern = cv2.warpPerspective(feature.pattern, homography, (projected_w, projected_h))
             
             roi_pattern = np.where(warped_pattern > 0)
 
@@ -172,18 +128,25 @@ class Simulator:
             
         return frame, frame_mask
 
-    def _generate_observations(self, frame_mask: np.ndarray, feature_corners: list[FeatureCorner]) -> list[core.FrameObservation]:
+    def _diagonals_intersection(self, corners_2d: np.ndarray) -> np.ndarray:
+        # a projective map preserves where the diagonals cross, but not the average of the corners
+        homogeneous = np.hstack((corners_2d, np.ones((4, 1))))
+        center = np.cross(np.cross(homogeneous[0], homogeneous[2]), np.cross(homogeneous[1], homogeneous[3]))
+        return center[:2] / center[2]
+
+    def _generate_observations(self, frame_mask: np.ndarray, visible_features: list[VisibleFeature]) -> list[core.FrameObservation]:
         observations = []
         mask_h, mask_w = frame_mask.shape
-        
+
         visible_ids = set(np.unique(frame_mask))
-        
-        for feature_corner in feature_corners:
-            id = feature_corner.feature_id
+
+        for visible_feature in visible_features:
+            id = visible_feature.feature.feature_id
 
             if id in visible_ids:
-                x = int(np.floor(np.mean(feature_corner.corners_2d[:, 0])))
-                y = int(np.floor(np.mean(feature_corner.corners_2d[:, 1])))
+                center = self._diagonals_intersection(visible_feature.corners_2d)
+                x = int(np.floor(center[0]))
+                y = int(np.floor(center[1]))
                 
                 if 0 <= x < mask_w and 0 <= y < mask_h:
                     observations.append(core.FrameObservation(id, x, y))
@@ -204,15 +167,9 @@ class Simulator:
         frames_observations = []
         total_frames = len(self.trajectory)
         for idx, camera_pose in enumerate(self.trajectory):
-            features = self._get_sorted_visible_features(camera_pose, self.world)
-            projected_corners = self._project_features_corners(features, camera_pose)
-            homographies = [self._compute_feature_homography(features[i].pattern.shape, 
-                                                            projected_corners[i].corners_2d) 
-                                                for i in range(len(features))]
-            feature_projections = [Simulator.FeatureProjection(h, f, c.corners_2d) 
-                                for h,f,c in zip(homographies, features, projected_corners)]
-            frame, frame_mask = self._get_frame_feature_mask(feature_projections)
-            frame_obs = self._generate_observations(frame_mask, projected_corners)
+            visible_features = self._get_sorted_visible_features(camera_pose)
+            frame, frame_mask = self._get_frame_feature_mask(visible_features)
+            frame_obs = self._generate_observations(frame_mask, visible_features)
             frames_observations.append(core.FrameObservations(idx, frame_obs))
             out.write(frame)
             percentage = (idx + 1) / total_frames * 100
@@ -242,8 +199,14 @@ def main() -> None:
                                                   radius=12.0,
                                                   y_start=-10.0,
                                                   y_end=10.0,
-                                                  revolutions=1.25,
+                                                  revolutions=2,
                                                   angular_velocity_degree=20.0).generate()
+    # traj = trajectory_generators.RotateSquareTrajectory(fps, velocity=3.0, 
+    #                                                     turn_duration=3.0, 
+    #                                                     forward_duration=4.0, 
+    #                                                     rx_degree=20, 
+    #                                                     ry_degree=15, 
+    #                                                     rz_degree=0).generate()
     keyframe_obs = keyframe_matcher.KeyframeMatcher(step=5)
     simulator = Simulator(camera, world, traj, keyframe_obs)
     

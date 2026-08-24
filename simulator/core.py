@@ -27,8 +27,8 @@ class CameraPose:
 @dataclass
 class SceneFeature:
     feature_id: int
-    pt3d: np.ndarray
     pattern: np.ndarray
+    corners_3d: np.ndarray
 
 @dataclass
 class World:
