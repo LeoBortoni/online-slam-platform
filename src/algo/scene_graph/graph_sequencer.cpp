@@ -2,7 +2,7 @@
 
 #include <cassert>
 #include <ranges>
-#include <iostream>
+#include <glog/logging.h>
 #include <fmt/format.h>
 
 #include "algo/log_node_error.h"
@@ -21,13 +21,13 @@ namespace algo
 
             const SceneNode &node_1 = graph->GetNode(id_1);
 
-            std::cout << fmt::format("[GraphSequencer] Preparing sequence from Frame {} to Frame {}", id_1, id_2) << std::endl;
+            LOG(INFO) << fmt::format("Preparing sequence from Frame {} to Frame {}", id_1, id_2);
 
             std::optional<SceneNode> node_2_result = node_sequence_computer_.Next(node_1, obs);
 
             if (!node_2_result)
             {
-                std::cout << fmt::format("[GraphSequencer] Tracking lost at Frame {}", id_2) << std::endl;
+                LOG(INFO) << fmt::format("Tracking lost at Frame {}", id_2);
                 return SequenceResult{it, false};
             }
 
@@ -36,8 +36,8 @@ namespace algo
             graph->AddNode(node2);
             graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
 
-            std::cout << fmt::format("[GraphSequencer] --- Frame {} ---", id_2) << std::endl;
-            std::cout << fmt::format("[GraphSequencer] Tracks Observed: {}", node2.GetObservations().size()) << std::endl;
+            LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
+            LOG(INFO) << fmt::format("Tracks Observed: {}", node2.GetObservations().size());
 
             LogNodeReprojectionError(intrinsics_, node2, &track_repo_);
         }

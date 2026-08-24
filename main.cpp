@@ -1,7 +1,7 @@
 #include <vector>
-#include <iostream>
 #include <filesystem>
 #include <windows.h>
+#include <glog/logging.h>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -11,6 +11,7 @@
 #include "algo/features/features_matcher.h"
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
+#include "core/logging_init.h"
 #include "algo/video_features_matcher.h"
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
@@ -31,6 +32,8 @@ std::filesystem::path GetExePath()
 
 int main(int argc, char *argv[])
 {
+    core::InitLogging(argv[0], GetExePath() / ".." / ".." / ".." / "logs");
+
     auto video_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "trajectory_simulation.mp4").string();
     auto intrinsics_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
     auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "f_obs_matches_nominal.json").string();
@@ -65,9 +68,9 @@ int main(int argc, char *argv[])
 
     try
     {
-        std::cout << "Starts reconstruction" << std::endl;
+        LOG(INFO) << "Starts reconstruction";
         auto res2 = video_reconstructor.Reconstruct(intrinsics, frames_observations);
-        std::cout << "Ends reconstruction" << std::endl;
+        LOG(INFO) << "Ends reconstruction";
         visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics);
 
         auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
@@ -77,7 +80,7 @@ int main(int argc, char *argv[])
     }
     catch (std::exception e)
     {
-        std::cout << std::format("[Main] Exception: {}", e.what()) << std::endl;
+        LOG(INFO) << std::format("Exception: {}", e.what());
     }
 
     return 0;

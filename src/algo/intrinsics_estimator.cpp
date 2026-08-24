@@ -4,6 +4,7 @@
 #include <fstream>
 #include <expected>
 
+#include <glog/logging.h>
 #include <opencv2/opencv.hpp>
 #include <nlohmann/json.hpp>
 
@@ -17,7 +18,7 @@ namespace algo
 
         if (!cap.isOpened())
         {
-            std::cerr << "Error: Could not open video." << std::endl;
+            LOG(ERROR) << "Error: Could not open video.";
             return std::unexpected(DefaultIntrinsics::Error::kNotOpenFile);
         }
 
@@ -37,7 +38,7 @@ namespace algo
 
         if (!cap.isOpened())
         {
-            std::cerr << "Error: Could not open video." << std::endl;
+            LOG(ERROR) << "Error: Could not open video.";
             return std::unexpected(IntrinsicsEstimator::Error::kNotOpenFile);
         }
 

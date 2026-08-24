@@ -1,7 +1,7 @@
 #include <vector>
-#include <iostream>
 #include <filesystem>
 #include <windows.h>
+#include <glog/logging.h>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 #include <fstream>
@@ -11,6 +11,7 @@
 #include "algo/features/features_matcher.h"
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
+#include "core/logging_init.h"
 #include "algo/video_features_matcher.h"
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
@@ -45,14 +46,16 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
     std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(fbs_nominal);
-    std::cout << "Starts reconstruction" << std::endl;
+    LOG(INFO) << "Starts reconstruction";
     auto res2 = video_reconstructor.Reconstruct(intrinsics, simulator_fobs);
-    std::cout << "Ends reconstruction" << std::endl;
+    LOG(INFO) << "Ends reconstruction";
     visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics, rec_ptr);
 }
 
 int main(int argc, char *argv[])
 {
+    core::InitLogging(argv[0], GetExePath() / ".." / ".." / ".." / "logs");
+
     auto intrinsics_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
     auto sim_fobs_file2 = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "f_obs_matches_nominal.json").string();
     // auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_nominal_tilted.json").string();

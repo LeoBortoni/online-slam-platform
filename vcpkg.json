@@ -6,6 +6,7 @@
   "supports": "x64",
   "dependencies": [
     "gtest",
+    "glog",
     "eigen3",
     "nlohmann-json",
     {

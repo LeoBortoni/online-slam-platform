@@ -1,12 +1,13 @@
 #include "cloud_visualizer.h"
 
 #include <vector>
-#include <iostream>
 #include <string>
 #include <array>
 #include <memory>
 #include <optional>
 #include <utility>
+
+#include <glog/logging.h>
 
 #include <Eigen/Dense>
 #include <opencv2/opencv.hpp>
@@ -27,7 +28,7 @@ namespace visualizer
             rerun::Error spawn_result = rec->spawn();
             if (spawn_result.is_err())
             {
-                std::cout << "Failed to spawn Rerun viewer: " << spawn_result.description << std::endl;
+                LOG(INFO) << "Failed to spawn Rerun viewer: " << spawn_result.description;
                 return;
             }
         }

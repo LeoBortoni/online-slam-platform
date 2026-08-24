@@ -1,8 +1,9 @@
 #include "algo/metrics/reproj_error.h"
 
-#include <iostream>
 #include <format>
 #include <Eigen/Dense>
+
+#include <glog/logging.h>
 
 #include "algo/metrics/reproj_error.h"
 
@@ -14,7 +15,7 @@ namespace algo
 
         if (num_obs == 0)
         {
-            std::cout << std::format("Node {} has 0 observations.", node.Id()) << std::endl;
+            LOG(INFO) << std::format("Node {} has 0 observations.", node.Id());
             return;
         }
 
@@ -40,10 +41,10 @@ namespace algo
 
         if (result.has_value())
         {
-            std::cout << std::format("Node {} Reprojection Error: mean = {:.2f}, std = {:.2f}", node.Id(), result->mean, result->std) << std::endl;
+            LOG(INFO) << std::format("Node {} Reprojection Error: mean = {:.2f}, std = {:.2f}", node.Id(), result->mean, result->std);
             return;
         }
 
-        std::cout << std::format("Failed to compute reprojection error for Node {}.", node.Id()) << std::endl;
+        LOG(INFO) << std::format("Failed to compute reprojection error for Node {}.", node.Id());
     }
 }

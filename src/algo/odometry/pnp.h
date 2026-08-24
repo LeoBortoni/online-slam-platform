@@ -8,6 +8,7 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core/eigen.hpp>
 #include <fmt/format.h>
+#include <glog/logging.h>
 
 #include "algo/core.h"
 #include "algo/metrics/reproj_error.h"
@@ -43,7 +44,7 @@ namespace algo
             std::vector<int> cv_inliers;
             cv::Mat rvec, tvec;
 
-            std::cout << fmt::format("[PnPSolver] Number of points to solve pnp: {}", pts2d.cols()) << std::endl;
+            LOG(INFO) << fmt::format("Number of points to solve pnp: {}", pts2d.cols());
             // Assuming a 50% rate of outliers, the ransac number of iterations is 72 for 99%.
             bool success = cv::solvePnPRansac(pts3d_cv, pts2d_cv, K, cv::noArray(),
                                               rvec, tvec, false, 2000, 3.0f, 0.99, cv_inliers);

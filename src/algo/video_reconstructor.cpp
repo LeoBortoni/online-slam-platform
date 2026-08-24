@@ -1,11 +1,11 @@
 #include "algo/video_reconstructor.h"
 
 #include <expected>
-#include <iostream>
 #include <ranges>
 #include <algorithm>
 #include <span>
 
+#include <glog/logging.h>
 #include <fmt/format.h>
 
 #include "algo/atlas.h"
@@ -23,7 +23,7 @@ namespace algo
     {
         if (observations.empty())
         {
-            std::cout << "[VideoReconstructor] Observations array is empty." << std::endl;
+            LOG(INFO) << "Observations array is empty.";
             return std::unexpected(Error::KImpossibleToInitialize);
         }
 
@@ -58,9 +58,8 @@ namespace algo
             auto failed_id1 = sequence_result.stopped_it->frame1_id;
             auto failed_id2 = sequence_result.stopped_it->frame2_id;
 
-            std::cout << fmt::format("[VideoReconstructor] Warning: Graph sequence aborted prematurely at remaining match index {} (Frame1: {}, Frame2: {}).",
-                                     abort_index, failed_id1, failed_id2)
-                      << std::endl;
+            LOG(INFO) << fmt::format("Warning: Graph sequence aborted prematurely at remaining match index {} (Frame1: {}, Frame2: {}).",
+                                     abort_index, failed_id1, failed_id2);
         }
 
         return std::move(graph);

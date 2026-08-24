@@ -3,7 +3,7 @@
 #include <fmt/format.h>
 #include <algorithm>
 #include <cassert>
-#include <iostream>
+#include <glog/logging.h>
 #include <utility>
 
 #include "algo/scene_graph/scene_node.h"
@@ -118,7 +118,7 @@ namespace algo
         const SceneNode &node1,
         const FramesObsevation &obs)
     {
-        std::cout << fmt::format("[NodeSequenceComputer] Input Match Feature Count: {}", obs.pts2d_1.cols()) << std::endl;
+        LOG(INFO) << fmt::format("Input Match Feature Count: {}", obs.pts2d_1.cols());
 
         const Matches parsed_matches = ParseMatches(node1, obs);
 
@@ -132,7 +132,7 @@ namespace algo
             known_pts3d.col(i) = track_repo_.GetTrack(id).pt3d;
         }
 
-        std::cout << fmt::format("[NodeSequenceComputer] 3D-2D pairs passed to PnP: {}", parsed_matches.known_match_idxs.size()) << std::endl;
+        LOG(INFO) << fmt::format("3D-2D pairs passed to PnP: {}", parsed_matches.known_match_idxs.size());
 
         std::optional<CameraPoseResult> pose_result = ComputeCameraPose(
             known_pts2d_2,
@@ -143,7 +143,7 @@ namespace algo
             return std::nullopt;
         }
 
-        std::cout << fmt::format("[NodeSequenceComputer] PnP Inliers result: {}", pose_result->inliers.size()) << std::endl;
+        LOG(INFO) << fmt::format("PnP Inliers result: {}", pose_result->inliers.size());
 
         SceneNode node2(obs.frame2_id, pose_result->pose);
 
@@ -163,7 +163,7 @@ namespace algo
             node1.camera_pose, node2.camera_pose, unknown_pts1, unknown_pts2);
 
         const Eigen::Matrix3Xd &novel_pts3d = triangulation_result.novel_pts3d;
-        std::cout << fmt::format("[NodeSequenceComputer] Triangulated Novel pts: {}", novel_pts3d.cols()) << std::endl;
+        LOG(INFO) << fmt::format("Triangulated Novel pts: {}", novel_pts3d.cols());
 
         if (novel_pts3d.cols() > 0)
         {

@@ -4,6 +4,8 @@
 #include <memory>
 #include <ranges>
 
+#include <glog/logging.h>
+
 #include "core.h"
 #include "video_processor.h"
 #include "converters.h"
@@ -16,7 +18,7 @@ namespace algo
 
         if (!cap.isOpened())
         {
-            std::cerr << "Error: Could not open video." << std::endl;
+            LOG(ERROR) << "Error: Could not open video.";
             return std::unexpected(Error::kNotOpenFile);
         }
 
@@ -29,7 +31,7 @@ namespace algo
             cap.read(frame);
             if (frame.empty())
             {
-                std::cout << "Video finished" << std::endl;
+                LOG(INFO) << "Video finished";
                 break;
             }
 

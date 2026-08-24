@@ -1,7 +1,7 @@
-#include <iostream>
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <glog/logging.h>
 #include <opencv2/opencv.hpp>
 #include <fmt/core.h>
 
@@ -29,7 +29,7 @@ namespace visualizer
 
             if (it_curr == frames_data.end() || it_next == frames_data.end())
             {
-                std::cerr << "[Error] Frame data not found for match " << i << std::endl;
+                LOG(ERROR) << "[Error] Frame data not found for match " << i;
                 continue;
             }
 

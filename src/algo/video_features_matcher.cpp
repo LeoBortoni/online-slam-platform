@@ -5,6 +5,7 @@
 #include <numeric>
 #include <cmath>
 
+#include <glog/logging.h>
 #include <fmt/format.h>
 #include <opencv2/opencv.hpp>
 #include <opencv2/core/eigen.hpp>
@@ -52,7 +53,7 @@ namespace algo
 
         void LogStatistics(const std::vector<FrameMatch> &frames_match, const std::vector<FrameData> &frames_data)
         {
-            std::cout << fmt::format("[MatchVideoFeatures]: Total of descriptors: {}", frames_data.size()) << std::endl;
+            LOG(INFO) << fmt::format("Total of descriptors: {}", frames_data.size());
 
             size_t not_empty = 0;
             for (const FrameMatch &m : frames_match)
@@ -62,7 +63,7 @@ namespace algo
                     not_empty++;
                 }
             }
-            std::cout << fmt::format("[MatchVideoFeatures]: Matches between descriptors: {}", not_empty) << std::endl;
+            LOG(INFO) << fmt::format("Matches between descriptors: {}", not_empty);
 
             std::vector<double> sizes_view;
             for (const FrameMatch &v : frames_match)
@@ -75,7 +76,7 @@ namespace algo
 
             if (sizes_view.size() <= 1)
             {
-                std::cout << "[MatchVideoFeatures]: Not enough matches to compute statistics." << std::endl;
+                LOG(INFO) << "Not enough matches to compute statistics.";
                 return;
             }
 
@@ -87,8 +88,7 @@ namespace algo
                 (sizes_view.size() - 1.0));
 
             size_t n_features_per_descriptor = frames_data.front().frame_features.descriptors.cols();
-            std::cout
-                << fmt::format("[MatchVideoFeatures]: Mean Features matched: {:.2f}+-{:.2f} (from {} features per descriptor)", mean, std_dev, n_features_per_descriptor) << std::endl;
+            LOG(INFO) << fmt::format("Mean Features matched: {:.2f}+-{:.2f} (from {} features per descriptor)", mean, std_dev, n_features_per_descriptor);
         }
     }
 

@@ -1,8 +1,8 @@
 #include "reproj_error.h"
 
 #include <optional>
-#include <iostream>
 
+#include <glog/logging.h>
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
@@ -34,7 +34,7 @@ namespace algo
     {
         if (pts_2d.cols() == 0 || pts_3d.cols() != pts_2d.cols())
         {
-            std::cout << "[Error] Pts size mismatch." << std::endl;
+            LOG(INFO) << "[Error] Pts size mismatch.";
             return;
         }
 
@@ -46,8 +46,8 @@ namespace algo
 
         if (behind_camera > 0 || near_zero > 0)
         {
-            std::cout << "\n[WARNING] Found " << behind_camera << " points physically behind the camera!" << std::endl;
-            std::cout << "[WARNING] Found " << near_zero << " points with near-zero depth (division by zero risk)!" << std::endl;
+            LOG(INFO) << "\n[WARNING] Found " << behind_camera << " points physically behind the camera!";
+            LOG(INFO) << "[WARNING] Found " << near_zero << " points with near-zero depth (division by zero risk)!";
         }
     }
 

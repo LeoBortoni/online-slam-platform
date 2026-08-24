@@ -2,9 +2,9 @@
 
 #include <vector>
 #include <algorithm>
-#include <iostream>
 #include <ranges>
 
+#include <glog/logging.h>
 #include <fmt/format.h>
 #include <Eigen/Core>
 
@@ -39,7 +39,7 @@ namespace algo
 
             if (it1 == fds.end() || it2 == fds.end())
             {
-                std::cout << fmt::format("[ToFramesObservation] Missing frame data for match: {} -> {}", id1, id2) << std::endl;
+                LOG(INFO) << fmt::format("Missing frame data for match: {} -> {}", id1, id2);
                 continue;
             }
 

@@ -7,7 +7,7 @@ find_package(rerun_sdk CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
-add_library(algo 
+add_library(algo
     atlas.h
     atlas.cpp
     contracts/i_features_detector.h
@@ -59,6 +59,7 @@ add_library(algo
 target_link_libraries(
   algo
   PUBLIC
+    core
     opencv_core
     opencv_imgcodecs
     opencv_imgproc
