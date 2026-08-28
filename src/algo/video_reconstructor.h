@@ -30,7 +30,7 @@ namespace algo
                                                           track_repo_(track_repo) {}
 
         std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error> Reconstruct(const Intrinsics &intrinsics,
-                                                                                          const std::vector<FramesObsevation> &observations);
+                                                                                          const std::vector<FramesObsevationMatches> &observations);
 
     private:
         FirstNodeComputer &first_node_computer_;

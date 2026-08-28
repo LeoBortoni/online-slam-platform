@@ -12,7 +12,7 @@
 namespace algo
 {
     std::optional<GeometryInitializer::Result> GeometryInitializer::EstimateRelativeGeometry(const Intrinsics &intrinsics,
-                                                                                             const FramesObsevation &frames_observation)
+                                                                                             const FramesObsevationMatches &frames_observation)
     {
         const Eigen::Matrix2Xd &pts1 = frames_observation.pts2d_1;
         const Eigen::Matrix2Xd &pts2 = frames_observation.pts2d_2;

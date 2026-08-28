@@ -9,5 +9,5 @@ namespace services
 {
     void SerializeGraph(const algo::SceneGraph *graph, const std::string &output_filepath);
 
-    void SerializeFramesObservation(const std::vector<algo::FramesObsevation> &fobs, const std::string &filepath);
+    void SerializeFramesObservationMatches(const std::vector<algo::FramesObsevationMatches> &fobs, const std::string &filepath);
 }

@@ -20,7 +20,7 @@ namespace algo
         };
 
         Matches ParseMatches(const SceneNode &node,
-                             const FramesObsevation &obs)
+                             const FramesObsevationMatches &obs)
         {
             const size_t max_possible_matches = obs.pts2d_1.cols();
             Matches parsed_matches;
@@ -116,7 +116,7 @@ namespace algo
 
     std::optional<SceneNode> NodeSequenceComputer::Next(
         const SceneNode &node1,
-        const FramesObsevation &obs)
+        const FramesObsevationMatches &obs)
     {
         LOG(INFO) << fmt::format("Input Match Feature Count: {}", obs.pts2d_1.cols());
 
@@ -175,20 +175,14 @@ namespace algo
                 features_2_idxs.push_back(parsed_matches.unknown_match_idxs[local_idx]);
             }
 
-            Descriptors inlier_descriptors(obs.d2.rows(), features_2_idxs.size());
-
-            for (size_t i = 0; i < features_2_idxs.size(); ++i)
+            // TODO(descriptor update): representative_descriptor is a placeholder until
+            // TrackRepository sources it from a FrameFeaturesRepository lookup.
+            for (size_t i = 0; i < static_cast<size_t>(novel_pts3d.cols()); i++)
             {
-                inlier_descriptors.col(i) = obs.d2.col(features_2_idxs[i]);
-            }
-
-            std::vector<TrackID> track_ids = track_repo_.RegisterTracks(novel_pts3d, inlier_descriptors);
-
-            for (size_t i = 0; i < track_ids.size(); i++)
-            {
+                TrackID track_id = track_repo_.RegisterTrack(novel_pts3d.col(i), Descriptor());
                 FeatureObservation f_obs;
                 f_obs.frame_id = obs.frame2_id;
-                f_obs.track_id = track_ids[i];
+                f_obs.track_id = track_id;
                 f_obs.pt2d = obs.pts2d_2.col(features_2_idxs[i]);
                 node2.AddObservation(f_obs);
             }

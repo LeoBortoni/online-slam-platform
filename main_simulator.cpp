@@ -45,7 +45,7 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
-    std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(fbs_nominal);
+    std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(fbs_nominal);
     LOG(INFO) << "Starts reconstruction";
     auto res2 = video_reconstructor.Reconstruct(intrinsics, simulator_fobs);
     LOG(INFO) << "Ends reconstruction";

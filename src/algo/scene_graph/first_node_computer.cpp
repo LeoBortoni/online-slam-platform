@@ -8,7 +8,7 @@
 namespace algo
 {
     std::optional<SceneNode> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
-                                                            const std::vector<FramesObsevation> &frames_observation)
+                                                            const std::vector<FramesObsevationMatches> &frames_observation)
     {
         for (const auto &obs : frames_observation)
         {
@@ -25,12 +25,12 @@ namespace algo
 
                 auto node = SceneNode(next, std::move(initial_geometry->relative_pose));
                 auto inliers = initial_geometry->inliers_img_features;
-                auto inlier_descriptors = Descriptors(obs.d2.rows(), inliers.size());
 
+                // TODO(descriptor update): representative_descriptor is a placeholder until
+                // TrackRepository sources it from a FrameFeaturesRepository lookup.
                 for (auto i = size_t{0}; i < inliers.size(); ++i)
                 {
-                    inlier_descriptors.col(i) = obs.d2.col(inliers[i]);
-                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d.col(i), inlier_descriptors.col(i));
+                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d.col(i), Descriptor());
                     FeatureObservation feature_obs{
                         .frame_id = node.Id(),
                         .track_id = track_id,

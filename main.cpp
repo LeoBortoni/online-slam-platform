@@ -63,8 +63,8 @@ int main(int argc, char *argv[])
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
-    std::vector<algo::FramesObsevation> simulator_fobs = services::DeserializeFramesObservation(sim_fobs_file);
-    std::vector<algo::FramesObsevation> frames_observations = algo::ToFramesObservation(video_frame_data, video_frames_match);
+    std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(sim_fobs_file);
+    std::vector<algo::FramesObsevationMatches> frames_observations = algo::ToFramesObservationMatches(video_frame_data, video_frames_match);
 
     try
     {
@@ -76,7 +76,7 @@ int main(int argc, char *argv[])
         auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
         auto output_frames_observation = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_result.json").string();
         services::SerializeGraph(res2.value().get(), output_graph);
-        services::SerializeFramesObservation(frames_observations, output_frames_observation);
+        services::SerializeFramesObservationMatches(frames_observations, output_frames_observation);
     }
     catch (std::exception e)
     {

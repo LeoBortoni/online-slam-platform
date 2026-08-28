@@ -20,7 +20,7 @@ namespace algo
               min_number_3dpts_(min_number_3dpts) {}
 
         std::optional<SceneNode> ComputeNode(const Intrinsics &intrinsics,
-                                             const std::vector<FramesObsevation> &frames_observation);
+                                             const std::vector<FramesObsevationMatches> &frames_observation);
 
     private:
         GeometryInitializer &geometry_initializer_;

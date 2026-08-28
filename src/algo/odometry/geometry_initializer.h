@@ -28,7 +28,7 @@ namespace algo
                                                                                     triangulation_filter_(triangulation_filter) {};
 
         std::optional<Result> EstimateRelativeGeometry(const Intrinsics &intrinsics,
-                                                       const FramesObsevation &frames_observation);
+                                                       const FramesObsevationMatches &frames_observation);
 
     private:
         PoseGuesser &pose_guesser_;

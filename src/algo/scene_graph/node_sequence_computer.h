@@ -22,7 +22,7 @@ namespace algo
                              TrackRepository &track_repo);
 
         std::optional<SceneNode> Next(const SceneNode &node1,
-                                      const FramesObsevation &obs);
+                                      const FramesObsevationMatches &obs);
 
     private:
         struct CameraPoseResult

@@ -94,13 +94,13 @@ namespace services
         }
     }
 
-    void SerializeFramesObservation(const std::vector<algo::FramesObsevation> &fobs, const std::string &filepath)
+    void SerializeFramesObservationMatches(const std::vector<algo::FramesObsevationMatches> &fobs, const std::string &filepath)
     {
         nlohmann::json root = nlohmann::json::array();
 
         for (size_t i = 0; i < fobs.size(); ++i)
         {
-            const algo::FramesObsevation &obs = fobs[i];
+            const algo::FramesObsevationMatches &obs = fobs[i];
             nlohmann::json j_obs;
 
             j_obs["frame1_id"] = obs.frame1_id;

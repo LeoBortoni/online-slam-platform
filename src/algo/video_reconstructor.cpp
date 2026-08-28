@@ -19,7 +19,7 @@ namespace algo
 {
     std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error>
     VideoReconstructor::Reconstruct(const Intrinsics &intrinsics,
-                                    const std::vector<FramesObsevation> &observations)
+                                    const std::vector<FramesObsevationMatches> &observations)
     {
         if (observations.empty())
         {
@@ -39,14 +39,14 @@ namespace algo
 
         LogNodeReprojectionError(intrinsics, first_node_result.value(), &track_repo_);
 
-        auto second_match_it = std::ranges::find(observations, first_node_result.value().Id(), &FramesObsevation::frame1_id);
+        auto second_match_it = std::ranges::find(observations, first_node_result.value().Id(), &FramesObsevationMatches::frame1_id);
 
         if (second_match_it == observations.end())
         {
             return std::move(graph);
         }
 
-        auto remaining_matches = std::span<const FramesObsevation>(second_match_it, observations.end());
+        auto remaining_matches = std::span<const FramesObsevationMatches>(second_match_it, observations.end());
 
         auto sequence_result = graph_sequencer_.BuildGraphSequence(
             remaining_matches,

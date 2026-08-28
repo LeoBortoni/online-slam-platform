@@ -1,19 +1,19 @@
 # Pending
 refactor reconsturction entity
-add logger
 rename frameObservations to FrameObervationMatches. Remove descriptors from it.
 Intrinsics to class, mpt estimator.
+classe intrinsics, refact, attribute responsabilities to it.
 Study and understand why a step of 7 yields so different result from step of 5. Where is the problem? How to measure it?
 add bundle adjusment
-add more feature types in simulator
+add loopclosure when light is dark
+fix edge node adding
 regression test for feature detection
 add pyglue as feature matcher/detector
 tune matcher parameters
-fix edge node adding
-add loopclosure when light is dark
+add more feature types in simulator
 implement the feature detector based on optical flow and localized match (perhaps need to refact video processor for that.)
-classe intrinsics, refact, attribute responsabilities to it.
 add descriptor update
 
 # Done
 refaactor simulator to allow more videos (done)
+add logger

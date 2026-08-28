@@ -10,12 +10,12 @@
 namespace algo
 {
     GraphSequencer::SequenceResult GraphSequencer::BuildGraphSequence(
-        std::span<const FramesObsevation> observations,
+        std::span<const FramesObsevationMatches> observations,
         SceneGraph *graph)
     {
-        for (std::span<const FramesObsevation>::iterator it = observations.begin(); it != observations.end(); ++it)
+        for (std::span<const FramesObsevationMatches>::iterator it = observations.begin(); it != observations.end(); ++it)
         {
-            const FramesObsevation &obs = *it;
+            const FramesObsevationMatches &obs = *it;
             FrameID id_1 = obs.frame1_id;
             FrameID id_2 = obs.frame2_id;
 

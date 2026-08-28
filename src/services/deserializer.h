@@ -62,7 +62,7 @@ namespace services
         }
     }
 
-    std::vector<algo::FramesObsevation> DeserializeFramesObservation(const std::string &filepath)
+    std::vector<algo::FramesObsevationMatches> DeserializeFramesObservationMatches(const std::string &filepath)
     {
         std::ifstream ifs(filepath);
         if (!ifs.is_open())
@@ -78,13 +78,13 @@ namespace services
             throw std::runtime_error("Invalid JSON format: root is not an array");
         }
 
-        std::vector<algo::FramesObsevation> observations;
+        std::vector<algo::FramesObsevationMatches> observations;
         observations.reserve(root.size());
 
         for (size_t i = 0; i < root.size(); ++i)
         {
             const nlohmann::json &j_obs = root[i];
-            algo::FramesObsevation obs;
+            algo::FramesObsevationMatches obs;
 
             obs.frame1_id = j_obs["frame1_id"].get<algo::FrameID>();
             obs.frame2_id = j_obs["frame2_id"].get<algo::FrameID>();
