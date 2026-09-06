@@ -25,15 +25,20 @@ namespace algo
 
                 auto node = SceneNode(next, std::move(initial_geometry->relative_pose));
                 auto inliers = initial_geometry->inliers_img_features;
+                std::optional<ImageFeatures> features = frame_features_repo_ == nullptr
+                                                            ? std::nullopt
+                                                            : frame_features_repo_->Get(next);
 
-                // TODO(descriptor update): representative_descriptor is a placeholder until
-                // TrackRepository sources it from a FrameFeaturesRepository lookup.
                 for (auto i = size_t{0}; i < inliers.size(); ++i)
                 {
-                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d.col(i), Descriptor());
+                    FeatureIdx feature_idx = obs.feature_idx_2[inliers[i]];
+                    Descriptor descriptor = features.has_value() ? features->DescriptorAt(feature_idx) : Descriptor();
+
+                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d.col(i), descriptor);
                     FeatureObservation feature_obs{
                         .frame_id = node.Id(),
                         .track_id = track_id,
+                        .feature_idx = feature_idx,
                         .pt2d = obs.pts2d_2.col(inliers[i])};
                     node.AddObservation(feature_obs);
                 }

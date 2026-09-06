@@ -7,6 +7,8 @@
 #include <fstream>
 
 #include "algo/atlas.h"
+#include "algo/track/frame_features_repository.h"
+#include "algo/scene_graph/graph_descriptor_updater.h"
 #include "algo/features/features_detector.h"
 #include "algo/features/features_matcher.h"
 #include "algo/frame_processor.h"
@@ -37,12 +39,15 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
     algo::ConsistenceTriangulationFilter triangulation_filter;
     algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
     std::unique_ptr<algo::Atlas> atlas_ptr = std::make_unique<algo::Atlas>();
+    const algo::FrameFeaturesRepository *frame_features_repo = nullptr;
     algo::TrackRepository track_repo(atlas_ptr.get());
-    algo::FirstNodeComputer first_node_computer(geometry_initializer, track_repo);
+    algo::HammingDescriptorComputer descriptor_computer;
+    algo::GraphDescriptorUpdater descriptor_updater(frame_features_repo, descriptor_computer);
+    algo::FirstNodeComputer first_node_computer(geometry_initializer, track_repo, frame_features_repo);
     algo::PnPSolver pnp_solver;
-    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_repo);
+    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_repo, frame_features_repo);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo, descriptor_updater);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
     std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(fbs_nominal);

@@ -18,6 +18,7 @@ namespace algo
     {
         FrameID frame_id;
         TrackID track_id;
+        FeatureIdx feature_idx;
         Eigen::Vector2d pt2d;
     };
 

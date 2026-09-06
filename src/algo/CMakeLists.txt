@@ -43,6 +43,10 @@ add_library(algo
     scene_graph/node_sequence_computer.cpp
     scene_graph/graph_sequencer.h
     scene_graph/graph_sequencer.cpp
+    scene_graph/graph_descriptor_updater.h
+    scene_graph/graph_descriptor_updater.cpp
+    track/frame_features_repository.cpp
+    track/frame_features_repository.h
     track/track_repository.cpp
     track/track_repository.h
     video_features_matcher.cpp
@@ -51,7 +55,6 @@ add_library(algo
     video_processor.h
     video_reconstructor.cpp
     video_reconstructor.h
-    fetch_image_features.h
     log_node_error.h
     frames_observation.h
     )

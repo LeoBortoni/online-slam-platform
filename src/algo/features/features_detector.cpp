@@ -32,7 +32,14 @@ namespace algo
         img_features.feature_pts.reserve(cv_keypoints.size());
 
         std::ranges::transform(cv_keypoints, std::back_inserter(img_features.feature_pts), FromCv);
-        cv::cv2eigen(cv_descriptors.t(), img_features.descriptors);
+
+        img_features.descriptors.reserve(cv_descriptors.rows);
+        for (int i = 0; i < cv_descriptors.rows; ++i)
+        {
+            Descriptor descriptor;
+            cv::cv2eigen(cv_descriptors.row(i), descriptor.description);
+            img_features.descriptors.push_back(std::move(descriptor));
+        }
 
         return img_features;
     }

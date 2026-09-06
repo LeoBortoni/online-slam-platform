@@ -4,6 +4,7 @@
 #include <optional>
 #include <map>
 #include <memory>
+#include <cassert>
 
 #include <opencv2/opencv.hpp>
 #include <Eigen/Core>
@@ -21,12 +22,28 @@ namespace algo
         int class_id = -1;
     };
 
-    using Descriptors = Eigen::Matrix<uint8_t, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
+    using FrameID = size_t;
+    using TrackID = size_t;
+    using FeatureIdx = size_t;
+
+    struct Descriptor
+    {
+        using Description = Eigen::RowVector<uint8_t, Eigen::Dynamic>;
+        Description description;
+    };
+
+    using Descriptors = std::vector<Descriptor>;
 
     struct ImageFeatures
     {
         Descriptors descriptors;
         std::vector<FeaturePoint> feature_pts;
+
+        Descriptor DescriptorAt(FeatureIdx index) const
+        {
+            assert(index < descriptors.size());
+            return descriptors[index];
+        }
     };
 
     struct Intrinsics
@@ -41,10 +58,6 @@ namespace algo
         Eigen::Matrix3d R;
         Eigen::Vector3d T;
     };
-
-    using FrameID = size_t;
-    using TrackID = size_t;
-    using FeatureIdx = size_t;
 
     struct FrameData
     {
@@ -66,8 +79,6 @@ namespace algo
         FrameID frame2;
         std::vector<FeatureMatch> features_match;
     };
-
-    using Descriptor = Eigen::RowVector<uint8_t, Eigen::Dynamic>;
 
     struct Track
     {

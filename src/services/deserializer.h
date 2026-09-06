@@ -91,6 +91,15 @@ namespace services
             obs.pts2d_1 = DeserializeEigenMatrix<Eigen::Matrix2Xd>(j_obs["pts2d_1"]);
             obs.pts2d_2 = DeserializeEigenMatrix<Eigen::Matrix2Xd>(j_obs["pts2d_2"]);
 
+            size_t num_matches = static_cast<size_t>(obs.pts2d_1.cols());
+            obs.feature_idx_1.resize(num_matches);
+            obs.feature_idx_2.resize(num_matches);
+            for (size_t j = 0; j < num_matches; ++j)
+            {
+                obs.feature_idx_1[j] = j;
+                obs.feature_idx_2[j] = j;
+            }
+
             observations.push_back(std::move(obs));
         }
 

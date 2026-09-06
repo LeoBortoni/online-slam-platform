@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <map>
+#include <unordered_map>
 #include <span>
 #include <Eigen/Dense>
 
@@ -27,12 +28,17 @@ namespace algo
         const SceneNode &GetNode(FrameID id) const;
         SceneNode &GetNode(FrameID id);
 
+        std::span<const FrameID> GetObservingFrames(TrackID id) const;
+
         std::span<const Track *const> GetAllTracks() const;
         std::span<const SceneNode *const> GetAllNodes() const;
 
     private:
+        void IndexObservation(FrameID frame_id, TrackID track_id);
+
         std::map<TrackID, Track> tracks_;
         std::map<FrameID, SceneNode> nodes_;
+        std::unordered_map<TrackID, std::vector<FrameID>> track_to_frames_;
 
         std::vector<const Track *> track_ptrs_;
         std::vector<const SceneNode *> node_ptrs_;

@@ -8,7 +8,6 @@
 #include <glog/logging.h>
 #include <fmt/format.h>
 
-#include "algo/atlas.h"
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/metrics/reproj_error.h"
 #include "algo/scene_graph/graph_sequencer.h"

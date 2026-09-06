@@ -19,8 +19,8 @@ namespace algo
         FrameID frame2_id;
         Eigen::Matrix2Xd pts2d_1;
         Eigen::Matrix2Xd pts2d_2;
-        std::vector<FeatureIdx> feature_idx_1; // into frame1's ImageFeatures
-        std::vector<FeatureIdx> feature_idx_2; // into frame2's ImageFeatures
+        std::vector<FeatureIdx> feature_idx_1;
+        std::vector<FeatureIdx> feature_idx_2;
     };
 
     inline std::vector<FramesObsevationMatches> ToFramesObservationMatches(const std::vector<FrameData> &fds, const std::vector<FrameMatch> &fms)

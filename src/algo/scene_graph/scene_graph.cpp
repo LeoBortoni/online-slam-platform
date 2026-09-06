@@ -57,6 +57,11 @@ namespace algo
         return atlas_.GetNode(id);
     }
 
+    std::span<const FrameID> SceneGraph::GetObservingFrames(TrackID id) const
+    {
+        return atlas_.GetObservingFrames(id);
+    }
+
     std::span<const SceneNode *const> SceneGraph::GetAllNodes() const
     {
         return atlas_.GetAllNodes();

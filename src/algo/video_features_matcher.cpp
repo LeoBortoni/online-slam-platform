@@ -87,7 +87,7 @@ namespace algo
                                 { return acc + std::pow(val - mean, 2.0); }) /
                 (sizes_view.size() - 1.0));
 
-            size_t n_features_per_descriptor = frames_data.front().frame_features.descriptors.cols();
+            size_t n_features_per_descriptor = frames_data.front().frame_features.descriptors.size();
             LOG(INFO) << fmt::format("Mean Features matched: {:.2f}+-{:.2f} (from {} features per descriptor)", mean, std_dev, n_features_per_descriptor);
         }
     }

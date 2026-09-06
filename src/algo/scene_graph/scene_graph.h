@@ -17,6 +17,7 @@ namespace algo
         void AddCovisibilityEdge(FrameID node_a, FrameID node_b);
 
         const SceneNode &GetNode(FrameID id) const;
+        std::span<const FrameID> GetObservingFrames(TrackID id) const;
         std::span<const SceneNode *const> GetAllNodes() const;
 
     private:

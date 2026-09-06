@@ -9,6 +9,16 @@
 
 namespace algo
 {
+    void GraphSequencer::ApplyDescriptorUpdate(const SceneGraph &graph, const SceneNode &node)
+    {
+        for (const FeatureObservation &obs : node.GetObservations())
+        {
+            Track track = track_repo_.GetTrack(obs.track_id);
+            track.representative_descriptor = descriptor_updater_.UpdateDescriptor(graph, track);
+            track_repo_.Update(track);
+        }
+    }
+
     GraphSequencer::SequenceResult GraphSequencer::BuildGraphSequence(
         std::span<const FramesObsevationMatches> observations,
         SceneGraph *graph)
@@ -34,6 +44,7 @@ namespace algo
             SceneNode node2 = std::move(node_2_result.value());
 
             graph->AddNode(node2);
+            ApplyDescriptorUpdate(*graph, node2);
             graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
 
             LOG(INFO) << fmt::format("--- Frame {} ---", id_2);

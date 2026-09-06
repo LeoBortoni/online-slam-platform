@@ -5,7 +5,6 @@
 #include "algo/core.h"
 #include "algo/odometry/pose_guesser.h"
 #include "algo/odometry/triangulator.h"
-#include "algo/atlas.h"
 #include "algo/points_from_matches.h"
 #include "algo/frames_observation.h"
 

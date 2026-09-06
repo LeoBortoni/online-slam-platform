@@ -15,7 +15,7 @@ namespace algo
         explicit TrackRepository(Atlas *atlas);
 
         TrackID RegisterTrack(const Eigen::Vector3d &pt3d, const Descriptor &descriptor);
-        std::vector<TrackID> RegisterTracks(const Eigen::Matrix3Xd &pts3d, const Descriptors &descriptors);
+        void Update(const Track &track);
 
         const Track &GetTrack(TrackID id) const;
         std::span<const Track *const> GetAllTracks() const;

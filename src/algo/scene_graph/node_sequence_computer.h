@@ -8,6 +8,7 @@
 #include "algo/scene_graph/scene_node.h"
 #include "algo/odometry/geometry_initializer.h"
 #include "algo/odometry/pnp.h"
+#include "algo/track/frame_features_repository.h"
 #include "algo/track/track_repository.h"
 
 namespace algo
@@ -19,7 +20,8 @@ namespace algo
                              PnPSolver &pnp_solver,
                              Triangulator &triangulator,
                              ConsistenceTriangulationFilter &triangulation_filter,
-                             TrackRepository &track_repo);
+                             TrackRepository &track_repo,
+                             const FrameFeaturesRepository *frame_features_repo);
 
         std::optional<SceneNode> Next(const SceneNode &node1,
                                       const FramesObsevationMatches &obs);
@@ -53,5 +55,6 @@ namespace algo
         Triangulator &triangulator_;
         ConsistenceTriangulationFilter &triangulation_filter_;
         TrackRepository &track_repo_;
+        const FrameFeaturesRepository *frame_features_repo_;
     };
 }

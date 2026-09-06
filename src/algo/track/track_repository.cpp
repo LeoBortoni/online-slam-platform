@@ -13,6 +13,11 @@ namespace algo
         return track.id;
     }
 
+    void TrackRepository::Update(const Track &track)
+    {
+        atlas_->GetTrack(track.id) = track;
+    }
+
     const Track &TrackRepository::GetTrack(TrackID id) const
     {
         return atlas_->GetTrack(id);
@@ -21,19 +26,5 @@ namespace algo
     std::span<const Track *const> TrackRepository::GetAllTracks() const
     {
         return atlas_->GetAllTracks();
-    }
-
-    std::vector<TrackID> TrackRepository::RegisterTracks(const Eigen::Matrix3Xd &pts3d, const Descriptors &descriptors)
-    {
-        std::vector<TrackID> ids;
-        ids.reserve(pts3d.cols());
-
-        for (size_t i = 0; i < static_cast<size_t>(pts3d.cols()); i++)
-        {
-            TrackID id = RegisterTrack(pts3d.col(i), descriptors.col(i).transpose());
-            ids.push_back(id);
-        }
-
-        return ids;
     }
 }

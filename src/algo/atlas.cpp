@@ -1,5 +1,6 @@
 #include "algo/atlas.h"
 
+#include <algorithm>
 #include <span>
 
 namespace algo
@@ -23,7 +24,31 @@ namespace algo
         if (inserted)
         {
             node_ptrs_.push_back(&it->second);
+
+            for (const FeatureObservation &obs : it->second.GetObservations())
+            {
+                IndexObservation(node.Id(), obs.track_id);
+            }
         }
+    }
+
+    void Atlas::IndexObservation(FrameID frame_id, TrackID track_id)
+    {
+        std::vector<FrameID> &frames = track_to_frames_[track_id];
+        if (std::ranges::find(frames, frame_id) == frames.end())
+        {
+            frames.push_back(frame_id);
+        }
+    }
+
+    std::span<const FrameID> Atlas::GetObservingFrames(TrackID id) const
+    {
+        auto it = track_to_frames_.find(id);
+        if (it == track_to_frames_.end())
+        {
+            return {};
+        }
+        return std::span<const FrameID>(it->second.data(), it->second.size());
     }
 
     const Track &Atlas::GetTrack(TrackID id) const

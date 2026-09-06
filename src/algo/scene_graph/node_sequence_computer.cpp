@@ -49,18 +49,21 @@ namespace algo
 
             return parsed_matches;
         }
+
     }
 
     NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
                                                PnPSolver &pnp_solver,
                                                Triangulator &triangulator,
                                                ConsistenceTriangulationFilter &triangulation_filter,
-                                               TrackRepository &track_repo)
+                                               TrackRepository &track_repo,
+                                               const FrameFeaturesRepository *frame_features_repo)
         : intrinsics_(intrinsics),
           pnp_solver_(pnp_solver),
           triangulator_(triangulator),
           triangulation_filter_(triangulation_filter),
-          track_repo_(track_repo)
+          track_repo_(track_repo),
+          frame_features_repo_(frame_features_repo)
     {
     }
 
@@ -152,6 +155,7 @@ namespace algo
             FeatureObservation f_obs;
             f_obs.frame_id = obs.frame2_id;
             f_obs.track_id = parsed_matches.known_track_id[inlier_idx];
+            f_obs.feature_idx = obs.feature_idx_2[parsed_matches.known_match_idxs[inlier_idx]];
             f_obs.pt2d = known_pts2d_2.col(inlier_idx);
             node2.AddObservation(f_obs);
         }
@@ -175,14 +179,20 @@ namespace algo
                 features_2_idxs.push_back(parsed_matches.unknown_match_idxs[local_idx]);
             }
 
-            // TODO(descriptor update): representative_descriptor is a placeholder until
-            // TrackRepository sources it from a FrameFeaturesRepository lookup.
+            std::optional<ImageFeatures> features = frame_features_repo_ == nullptr
+                                                        ? std::nullopt
+                                                        : frame_features_repo_->Get(obs.frame2_id);
+
             for (size_t i = 0; i < static_cast<size_t>(novel_pts3d.cols()); i++)
             {
-                TrackID track_id = track_repo_.RegisterTrack(novel_pts3d.col(i), Descriptor());
+                FeatureIdx feature_idx = obs.feature_idx_2[features_2_idxs[i]];
+                Descriptor descriptor = features.has_value() ? features->DescriptorAt(feature_idx) : Descriptor();
+
+                TrackID track_id = track_repo_.RegisterTrack(novel_pts3d.col(i), descriptor);
                 FeatureObservation f_obs;
                 f_obs.frame_id = obs.frame2_id;
                 f_obs.track_id = track_id;
+                f_obs.feature_idx = feature_idx;
                 f_obs.pt2d = obs.pts2d_2.col(features_2_idxs[i]);
                 node2.AddObservation(f_obs);
             }

@@ -1,5 +1,6 @@
 #include "features_matcher.h"
 
+#include <algorithm>
 #include <optional>
 #include <ranges>
 
@@ -8,16 +9,33 @@
 
 namespace algo
 {
+    namespace
+    {
+        cv::Mat ToCvDescriptors(const Descriptors &descriptors)
+        {
+            const int rows = static_cast<int>(descriptors.size());
+            const int cols = static_cast<int>(descriptors.front().description.cols());
+
+            cv::Mat cv_descriptors(rows, cols, CV_8U);
+            for (int i = 0; i < rows; ++i)
+            {
+                const Descriptor::Description &description = descriptors[i].description;
+                std::copy(description.data(), description.data() + cols, cv_descriptors.ptr<uint8_t>(i));
+            }
+
+            return cv_descriptors;
+        }
+    }
+
     std::vector<FeatureMatch> FeaturesMatcher::GetMatch(const ImageFeatures &if1, const ImageFeatures &if2)
     {
-        if (if1.descriptors.cols() == 0 || if2.descriptors.cols() < 2)
+        if (if1.descriptors.empty() || if2.descriptors.size() < 2)
         {
             return {};
         }
 
-        cv::Mat d1, d2;
-        cv::eigen2cv(if1.descriptors.transpose().eval(), d1);
-        cv::eigen2cv(if2.descriptors.transpose().eval(), d2);
+        cv::Mat d1 = ToCvDescriptors(if1.descriptors);
+        cv::Mat d2 = ToCvDescriptors(if2.descriptors);
 
         using KnnMatches = std::vector<cv::DMatch>;
         std::vector<KnnMatches> descriptors_match;
