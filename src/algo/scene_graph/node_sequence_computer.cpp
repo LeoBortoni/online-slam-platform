@@ -50,6 +50,52 @@ namespace algo
             return parsed_matches;
         }
 
+        std::vector<size_t> ResolveNovelMatchIdxs(const std::vector<size_t> &inlier_indices,
+                                                   const std::vector<size_t> &unknown_match_idxs)
+        {
+            std::vector<size_t> match_idxs;
+            match_idxs.reserve(inlier_indices.size());
+
+            for (size_t local_idx : inlier_indices)
+            {
+                match_idxs.push_back(unknown_match_idxs[local_idx]);
+            }
+
+            return match_idxs;
+        }
+
+        struct NovelObservation
+        {
+            FeatureObservation node1_obs;
+            FeatureObservation node2_obs;
+        };
+
+        NovelObservation RegisterNovelTrack(const FramesObsevationMatches &obs,
+                                            size_t match_idx,
+                                            const Eigen::Vector3d &pt3d,
+                                            const std::optional<ImageFeatures> &features,
+                                            TrackRepository &track_repo)
+        {
+            FeatureIdx feature_idx_1 = obs.feature_idx_1[match_idx];
+            FeatureIdx feature_idx_2 = obs.feature_idx_2[match_idx];
+
+            Descriptor descriptor = features.has_value() ? features->DescriptorAt(feature_idx_2) : Descriptor();
+            TrackID track_id = track_repo.RegisterTrack(pt3d, descriptor);
+
+            NovelObservation novel_obs;
+
+            novel_obs.node1_obs.frame_id = obs.frame1_id;
+            novel_obs.node1_obs.track_id = track_id;
+            novel_obs.node1_obs.feature_idx = feature_idx_1;
+            novel_obs.node1_obs.pt2d = obs.pts2d_1.col(match_idx);
+
+            novel_obs.node2_obs.frame_id = obs.frame2_id;
+            novel_obs.node2_obs.track_id = track_id;
+            novel_obs.node2_obs.feature_idx = feature_idx_2;
+            novel_obs.node2_obs.pt2d = obs.pts2d_2.col(match_idx);
+
+            return novel_obs;
+        }
     }
 
     NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
@@ -117,7 +163,7 @@ namespace algo
             std::move(filtered_novel_pts)};
     }
 
-    std::optional<SceneNode> NodeSequenceComputer::Next(
+    std::optional<NodeSequenceComputer::NextResult> NodeSequenceComputer::Next(
         const SceneNode &node1,
         const FramesObsevationMatches &obs)
     {
@@ -169,35 +215,29 @@ namespace algo
         const Eigen::Matrix3Xd &novel_pts3d = triangulation_result.novel_pts3d;
         LOG(INFO) << fmt::format("Triangulated Novel pts: {}", novel_pts3d.cols());
 
+        std::vector<FeatureObservation> node1_new_observations;
+
         if (novel_pts3d.cols() > 0)
         {
-            std::vector<size_t> features_2_idxs;
-            features_2_idxs.reserve(triangulation_result.inlier_indices.size());
-
-            for (size_t local_idx : triangulation_result.inlier_indices)
-            {
-                features_2_idxs.push_back(parsed_matches.unknown_match_idxs[local_idx]);
-            }
+            std::vector<size_t> novel_match_idxs = ResolveNovelMatchIdxs(
+                triangulation_result.inlier_indices, parsed_matches.unknown_match_idxs);
 
             std::optional<ImageFeatures> features = frame_features_repo_ == nullptr
                                                         ? std::nullopt
                                                         : frame_features_repo_->Get(obs.frame2_id);
 
-            for (size_t i = 0; i < static_cast<size_t>(novel_pts3d.cols()); i++)
-            {
-                FeatureIdx feature_idx = obs.feature_idx_2[features_2_idxs[i]];
-                Descriptor descriptor = features.has_value() ? features->DescriptorAt(feature_idx) : Descriptor();
+            node1_new_observations.reserve(novel_match_idxs.size());
 
-                TrackID track_id = track_repo_.RegisterTrack(novel_pts3d.col(i), descriptor);
-                FeatureObservation f_obs;
-                f_obs.frame_id = obs.frame2_id;
-                f_obs.track_id = track_id;
-                f_obs.feature_idx = feature_idx;
-                f_obs.pt2d = obs.pts2d_2.col(features_2_idxs[i]);
-                node2.AddObservation(f_obs);
+            for (size_t i = 0; i < novel_match_idxs.size(); ++i)
+            {
+                NovelObservation novel_obs = RegisterNovelTrack(
+                    obs, novel_match_idxs[i], novel_pts3d.col(i), features, track_repo_);
+
+                node2.AddObservation(novel_obs.node2_obs);
+                node1_new_observations.push_back(novel_obs.node1_obs);
             }
         }
 
-        return node2;
+        return NextResult{std::move(node2), std::move(node1_new_observations)};
     }
 }

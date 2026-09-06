@@ -23,8 +23,14 @@ namespace algo
                              TrackRepository &track_repo,
                              const FrameFeaturesRepository *frame_features_repo);
 
-        std::optional<SceneNode> Next(const SceneNode &node1,
-                                      const FramesObsevationMatches &obs);
+        struct NextResult
+        {
+            SceneNode node2;
+            std::vector<FeatureObservation> node1_new_observations;
+        };
+
+        std::optional<NextResult> Next(const SceneNode &node1,
+                                       const FramesObsevationMatches &obs);
 
     private:
         struct CameraPoseResult

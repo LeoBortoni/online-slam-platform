@@ -33,7 +33,7 @@ namespace algo
 
             LOG(INFO) << fmt::format("Preparing sequence from Frame {} to Frame {}", id_1, id_2);
 
-            std::optional<SceneNode> node_2_result = node_sequence_computer_.Next(node_1, obs);
+            std::optional<NodeSequenceComputer::NextResult> node_2_result = node_sequence_computer_.Next(node_1, obs);
 
             if (!node_2_result)
             {
@@ -41,9 +41,16 @@ namespace algo
                 return SequenceResult{it, false};
             }
 
-            SceneNode node2 = std::move(node_2_result.value());
+            NodeSequenceComputer::NextResult result = std::move(node_2_result.value());
+            SceneNode node2 = std::move(result.node2);
 
             graph->AddNode(node2);
+
+            for (const FeatureObservation &node1_obs : result.node1_new_observations)
+            {
+                graph->AddObservation(id_1, node1_obs);
+            }
+
             ApplyDescriptorUpdate(*graph, node2);
             graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
 

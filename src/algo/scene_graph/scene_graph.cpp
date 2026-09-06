@@ -39,6 +39,12 @@ namespace algo
         atlas_.AddNode(node);
     }
 
+    void SceneGraph::AddObservation(FrameID frame_id, const FeatureObservation &obs)
+    {
+        atlas_.GetNode(frame_id).AddObservation(obs);
+        atlas_.IndexObservation(frame_id, obs.track_id);
+    }
+
     void SceneGraph::AddCovisibilityEdge(FrameID node_a_id, FrameID node_b_id)
     {
         size_t weight = ComputeEdgeWeight(atlas_.GetNode(node_a_id), atlas_.GetNode(node_b_id));

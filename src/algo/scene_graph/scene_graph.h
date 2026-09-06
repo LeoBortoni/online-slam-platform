@@ -14,6 +14,7 @@ namespace algo
         SceneGraph(Atlas &atlas) : atlas_(atlas) {}
 
         void AddNode(const SceneNode &node);
+        void AddObservation(FrameID frame_id, const FeatureObservation &obs);
         void AddCovisibilityEdge(FrameID node_a, FrameID node_b);
 
         const SceneNode &GetNode(FrameID id) const;

@@ -20,7 +20,7 @@ namespace algo
 
         void AddNode(const SceneNode &node);
         void AddTrack(const Track &track);
-        void AddObservation(FrameID frame_id, const FeatureObservation &obs);
+        void IndexObservation(FrameID frame_id, TrackID track_id);
 
         const Track &GetTrack(TrackID id) const;
         Track &GetTrack(TrackID id);
@@ -34,8 +34,6 @@ namespace algo
         std::span<const SceneNode *const> GetAllNodes() const;
 
     private:
-        void IndexObservation(FrameID frame_id, TrackID track_id);
-
         std::map<TrackID, Track> tracks_;
         std::map<FrameID, SceneNode> nodes_;
         std::unordered_map<TrackID, std::vector<FrameID>> track_to_frames_;
