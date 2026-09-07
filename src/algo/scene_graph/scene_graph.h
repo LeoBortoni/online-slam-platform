@@ -15,7 +15,7 @@ namespace algo
 
         void AddNode(const SceneNode &node);
         void AddObservation(FrameID frame_id, const FeatureObservation &obs);
-        void AddCovisibilityEdge(FrameID node_a, FrameID node_b);
+        void AddCovisibilityEdges(FrameID node_id, std::span<const CovisibilityEdge> edges);
 
         const SceneNode &GetNode(FrameID id) const;
         std::span<const FrameID> GetObservingFrames(TrackID id) const;
@@ -34,4 +34,6 @@ namespace algo
     private:
         Atlas *atlas_;
     };
+
+    std::vector<CovisibilityEdge> ComputeEdges(const SceneGraph &graph, const SceneNode &node);
 }

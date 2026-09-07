@@ -45,10 +45,14 @@ add_library(algo
     scene_graph/graph_sequencer.cpp
     scene_graph/graph_descriptor_updater.h
     scene_graph/graph_descriptor_updater.cpp
-    track/frame_features_repository.cpp
-    track/frame_features_repository.h
-    track/track_repository.cpp
-    track/track_repository.h
+    repositories/frame_features_repository.cpp
+    repositories/frame_features_repository.h
+    repositories/track_repository.cpp
+    repositories/track_repository.h
+    services/feature_services.cpp
+    services/feature_services.h
+    services/track_services.cpp
+    services/track_services.h
     video_features_matcher.cpp
     video_features_matcher.h
     video_processor.cpp

@@ -7,7 +7,9 @@
 #include <fstream>
 
 #include "algo/atlas.h"
-#include "algo/track/frame_features_repository.h"
+#include "algo/repositories/frame_features_repository.h"
+#include "algo/services/feature_services.h"
+#include "algo/services/track_services.h"
 #include "algo/scene_graph/graph_descriptor_updater.h"
 #include "algo/features/features_detector.h"
 #include "algo/features/features_matcher.h"
@@ -39,22 +41,23 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
     algo::ConsistenceTriangulationFilter triangulation_filter;
     algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
     std::unique_ptr<algo::Atlas> atlas_ptr = std::make_unique<algo::Atlas>();
-    const algo::FrameFeaturesRepository *frame_features_repo = nullptr;
     algo::TrackRepository track_repo(atlas_ptr.get());
+    algo::FeatureServices feature_services(nullptr);
+    algo::TrackServices track_services(track_repo);
     algo::HammingDescriptorComputer descriptor_computer;
-    algo::GraphDescriptorUpdater descriptor_updater(frame_features_repo, descriptor_computer);
-    algo::FirstNodeComputer first_node_computer(geometry_initializer, track_repo, frame_features_repo);
+    algo::GraphDescriptorUpdater descriptor_updater(feature_services, descriptor_computer);
+    algo::FirstNodeComputer first_node_computer(geometry_initializer, track_services, feature_services);
     algo::PnPSolver pnp_solver;
-    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_repo, frame_features_repo);
+    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_repo, descriptor_updater);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater);
 
-    algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_repo);
+    algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_services);
     std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(fbs_nominal);
     LOG(INFO) << "Starts reconstruction";
     auto res2 = video_reconstructor.Reconstruct(intrinsics, simulator_fobs);
     LOG(INFO) << "Ends reconstruction";
-    visualizer::PlotReconstruction(res2.value().get(), &track_repo, intrinsics, rec_ptr);
+    visualizer::PlotReconstruction(res2.value().get(), &track_services, intrinsics, rec_ptr);
 }
 
 int main(int argc, char *argv[])

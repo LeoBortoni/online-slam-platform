@@ -1,4 +1,4 @@
-#include "algo/track/frame_features_repository.h"
+#include "algo/repositories/frame_features_repository.h"
 
 #include <utility>
 
@@ -9,7 +9,7 @@ namespace algo
         features_.insert_or_assign(id, std::move(features));
     }
 
-    std::optional<ImageFeatures> FrameFeaturesRepository::Get(FrameID id) const
+    std::optional<ImageFeatures> FrameFeaturesRepository::GetImageFeatures(FrameID id) const
     {
         auto it = features_.find(id);
         if (it == features_.end())

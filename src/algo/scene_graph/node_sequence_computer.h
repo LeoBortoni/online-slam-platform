@@ -8,8 +8,8 @@
 #include "algo/scene_graph/scene_node.h"
 #include "algo/odometry/geometry_initializer.h"
 #include "algo/odometry/pnp.h"
-#include "algo/track/frame_features_repository.h"
-#include "algo/track/track_repository.h"
+#include "algo/services/feature_services.h"
+#include "algo/services/track_services.h"
 
 namespace algo
 {
@@ -20,8 +20,8 @@ namespace algo
                              PnPSolver &pnp_solver,
                              Triangulator &triangulator,
                              ConsistenceTriangulationFilter &triangulation_filter,
-                             TrackRepository &track_repo,
-                             const FrameFeaturesRepository *frame_features_repo);
+                             TrackServices &track_services,
+                             const FeatureServices &feature_services);
 
         struct NextResult
         {
@@ -60,7 +60,7 @@ namespace algo
         PnPSolver &pnp_solver_;
         Triangulator &triangulator_;
         ConsistenceTriangulationFilter &triangulation_filter_;
-        TrackRepository &track_repo_;
-        const FrameFeaturesRepository *frame_features_repo_;
+        TrackServices &track_services_;
+        const FeatureServices &feature_services_;
     };
 }

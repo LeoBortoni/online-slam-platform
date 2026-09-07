@@ -6,8 +6,8 @@
 #include "algo/core.h"
 #include "algo/odometry/geometry_initializer.h"
 #include "algo/scene_graph/scene_node.h"
-#include "algo/track/frame_features_repository.h"
-#include "algo/track/track_repository.h"
+#include "algo/services/feature_services.h"
+#include "algo/services/track_services.h"
 #include "algo/frames_observation.h"
 
 namespace algo
@@ -16,21 +16,27 @@ namespace algo
     {
     public:
         FirstNodeComputer(GeometryInitializer &geometry_initializer,
-                          TrackRepository &track_repo,
-                          const FrameFeaturesRepository *frame_features_repo,
+                          TrackServices &track_services,
+                          const FeatureServices &feature_services,
                           size_t min_number_3dpts = 9)
             : geometry_initializer_(geometry_initializer),
-              track_repo_(track_repo),
-              frame_features_repo_(frame_features_repo),
+              track_services_(track_services),
+              feature_services_(feature_services),
               min_number_3dpts_(min_number_3dpts) {}
 
-        std::optional<SceneNode> ComputeNode(const Intrinsics &intrinsics,
-                                             const std::vector<FramesObsevationMatches> &frames_observation);
+        struct InitialNodes
+        {
+            SceneNode node1;
+            SceneNode node2;
+        };
+
+        std::optional<InitialNodes> ComputeNodes(const Intrinsics &intrinsics,
+                                                 const std::vector<FramesObsevationMatches> &frames_observation);
 
     private:
         GeometryInitializer &geometry_initializer_;
-        TrackRepository &track_repo_;
-        const FrameFeaturesRepository *frame_features_repo_;
+        TrackServices &track_services_;
+        const FeatureServices &feature_services_;
         size_t min_number_3dpts_;
     };
 }

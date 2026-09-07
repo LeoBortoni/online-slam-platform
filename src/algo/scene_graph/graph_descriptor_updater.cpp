@@ -74,9 +74,9 @@ namespace algo
         return descriptors[best_idx];
     }
 
-    GraphDescriptorUpdater::GraphDescriptorUpdater(const FrameFeaturesRepository *frame_features_repo,
+    GraphDescriptorUpdater::GraphDescriptorUpdater(const FeatureServices &feature_services,
                                                    const IDescriptorComputerStrategy &descriptor_computer)
-        : frame_features_repo_(frame_features_repo), descriptor_computer_(descriptor_computer)
+        : feature_services_(feature_services), descriptor_computer_(descriptor_computer)
     {
     }
 
@@ -87,7 +87,7 @@ namespace algo
 
     std::vector<Descriptor> GraphDescriptorUpdater::GatherDescriptors(const SceneGraph &graph, const Track &track) const
     {
-        if (frame_features_repo_ == nullptr)
+        if (!feature_services_.HasFeatures())
         {
             return {};
         }
@@ -108,7 +108,7 @@ namespace algo
                 continue;
             }
 
-            std::optional<ImageFeatures> features = frame_features_repo_->Get(frame_id);
+            std::optional<ImageFeatures> features = feature_services_.GetImageFeatures(frame_id);
 
             if (!features.has_value())
             {

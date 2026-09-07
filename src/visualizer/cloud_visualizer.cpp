@@ -15,11 +15,11 @@
 
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
-#include "algo/track/track_repository.h"
+#include "algo/services/track_services.h"
 
 namespace visualizer
 {
-    void PlotReconstruction(const algo::SceneGraph *graph, const algo::TrackRepository *repo, const algo::Intrinsics &intrinsics, rerun::RecordingStream *rec_ptr)
+    void PlotReconstruction(const algo::SceneGraph *graph, const algo::TrackServices *track_services, const algo::Intrinsics &intrinsics, rerun::RecordingStream *rec_ptr)
     {
         rerun::RecordingStream *rec = rec_ptr == nullptr ? new rerun::RecordingStream("Reconstruction") : rec_ptr;
         std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -45,9 +45,9 @@ namespace visualizer
                      .with_colors(axis_colors));
 
         std::vector<rerun::Position3D> point_cloud;
-        point_cloud.reserve(repo->GetAllTracks().size());
+        point_cloud.reserve(track_services->GetAllTracks().size());
 
-        for (const algo::Track *const track_ptr : repo->GetAllTracks())
+        for (const algo::Track *const track_ptr : track_services->GetAllTracks())
         {
             point_cloud.push_back({static_cast<float>(track_ptr->pt3d.x()),
                                    static_cast<float>(track_ptr->pt3d.y()),

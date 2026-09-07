@@ -26,19 +26,27 @@ namespace algo
             return std::unexpected(Error::KImpossibleToInitialize);
         }
 
-        auto first_node_result = first_node_computer_.ComputeNode(intrinsics, observations);
+        auto initial_nodes_result = first_node_computer_.ComputeNodes(intrinsics, observations);
 
-        if (!first_node_result.has_value())
+        if (!initial_nodes_result.has_value())
         {
             return std::unexpected(Error::KImpossibleToInitialize);
         }
 
+        const SceneNode &node1 = initial_nodes_result->node1;
+        const SceneNode &node2 = initial_nodes_result->node2;
+
         auto graph = graph_factory_.Create();
-        graph->AddNode(first_node_result.value());
+        graph->AddNode(node1);
+        graph->AddNode(node2);
 
-        LogNodeReprojectionError(intrinsics, first_node_result.value(), &track_repo_);
+        std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(*graph, node2);
+        graph->AddCovisibilityEdges(node2.Id(), covisibility_edges);
 
-        auto second_match_it = std::ranges::find(observations, first_node_result.value().Id(), &FramesObsevationMatches::frame1_id);
+        LogNodeReprojectionError(intrinsics, node1, &track_services_);
+        LogNodeReprojectionError(intrinsics, node2, &track_services_);
+
+        auto second_match_it = std::ranges::find(observations, node2.Id(), &FramesObsevationMatches::frame1_id);
 
         if (second_match_it == observations.end())
         {

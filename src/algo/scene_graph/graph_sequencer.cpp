@@ -13,9 +13,9 @@ namespace algo
     {
         for (const FeatureObservation &obs : node.GetObservations())
         {
-            Track track = track_repo_.GetTrack(obs.track_id);
+            Track track = track_services_.GetTrack(obs.track_id);
             track.representative_descriptor = descriptor_updater_.UpdateDescriptor(graph, track);
-            track_repo_.Update(track);
+            track_services_.Update(track);
         }
     }
 
@@ -52,12 +52,15 @@ namespace algo
             }
 
             ApplyDescriptorUpdate(*graph, node2);
-            graph->AddCovisibilityEdge(node_1.Id(), node2.Id());
+
+            std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(*graph, node2);
+            graph->AddCovisibilityEdges(node2.Id(), covisibility_edges);
 
             LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
             LOG(INFO) << fmt::format("Tracks Observed: {}", node2.GetObservations().size());
+            LOG(INFO) << fmt::format("Covisibility Edges: {}", covisibility_edges.size());
 
-            LogNodeReprojectionError(intrinsics_, node2, &track_repo_);
+            LogNodeReprojectionError(intrinsics_, node2, &track_services_);
         }
 
         return SequenceResult{observations.end(), true};

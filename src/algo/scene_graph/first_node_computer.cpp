@@ -7,8 +7,8 @@
 
 namespace algo
 {
-    std::optional<SceneNode> FirstNodeComputer::ComputeNode(const Intrinsics &intrinsics,
-                                                            const std::vector<FramesObsevationMatches> &frames_observation)
+    std::optional<FirstNodeComputer::InitialNodes> FirstNodeComputer::ComputeNodes(const Intrinsics &intrinsics,
+                                                                                   const std::vector<FramesObsevationMatches> &frames_observation)
     {
         for (const auto &obs : frames_observation)
         {
@@ -23,27 +23,24 @@ namespace algo
             {
                 LOG(INFO) << fmt::format("First node with 3D pts: {}", initial_geometry->pts_3d.cols());
 
-                auto node = SceneNode(next, std::move(initial_geometry->relative_pose));
-                auto inliers = initial_geometry->inliers_img_features;
-                std::optional<ImageFeatures> features = frame_features_repo_ == nullptr
-                                                            ? std::nullopt
-                                                            : frame_features_repo_->Get(next);
+                CameraPose origin{.R = Eigen::Matrix3d::Identity(), .T = Eigen::Vector3d::Zero()};
+                SceneNode node1(curr, origin);
+                SceneNode node2(next, std::move(initial_geometry->relative_pose));
 
-                for (auto i = size_t{0}; i < inliers.size(); ++i)
+                const std::vector<size_t> &match_idxs = initial_geometry->inliers_img_features;
+                FrameDescriptors frame2_descriptors = feature_services_.DescriptorsOf(next);
+
+                for (auto i = size_t{0}; i < match_idxs.size(); ++i)
                 {
-                    FeatureIdx feature_idx = obs.feature_idx_2[inliers[i]];
-                    Descriptor descriptor = features.has_value() ? features->DescriptorAt(feature_idx) : Descriptor();
+                    FeatureCorrespondence match = obs.MatchAt(match_idxs[i]);
+                    TrackServices::Observations novel_obs = track_services_.RegisterCorrespondence(
+                        match, initial_geometry->pts_3d.col(i), frame2_descriptors.At(match.feature_idx_2));
 
-                    auto track_id = track_repo_.RegisterTrack(initial_geometry->pts_3d.col(i), descriptor);
-                    FeatureObservation feature_obs{
-                        .frame_id = node.Id(),
-                        .track_id = track_id,
-                        .feature_idx = feature_idx,
-                        .pt2d = obs.pts2d_2.col(inliers[i])};
-                    node.AddObservation(feature_obs);
+                    node1.AddObservation(novel_obs.node1_obs);
+                    node2.AddObservation(novel_obs.node2_obs);
                 }
 
-                return node;
+                return InitialNodes{std::move(node1), std::move(node2)};
             }
             else if (!initial_geometry.has_value())
             {

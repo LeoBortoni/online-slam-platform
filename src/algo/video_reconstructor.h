@@ -24,10 +24,10 @@ namespace algo
         VideoReconstructor(FirstNodeComputer &first_node_computer,
                            GraphSequencer &graph_sequencer,
                            SceneGraphFactory &graph_factory,
-                           TrackRepository &track_repo) : first_node_computer_(first_node_computer),
+                           TrackServices &track_services) : first_node_computer_(first_node_computer),
                                                           graph_sequencer_(graph_sequencer),
                                                           graph_factory_(graph_factory),
-                                                          track_repo_(track_repo) {}
+                                                          track_services_(track_services) {}
 
         std::expected<std::unique_ptr<SceneGraph>, VideoReconstructor::Error> Reconstruct(const Intrinsics &intrinsics,
                                                                                           const std::vector<FramesObsevationMatches> &observations);
@@ -36,6 +36,6 @@ namespace algo
         FirstNodeComputer &first_node_computer_;
         GraphSequencer &graph_sequencer_;
         SceneGraphFactory &graph_factory_;
-        TrackRepository &track_repo_;
+        TrackServices &track_services_;
     };
 }

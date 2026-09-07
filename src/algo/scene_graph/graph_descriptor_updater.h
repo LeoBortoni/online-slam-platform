@@ -5,7 +5,7 @@
 #include "algo/core.h"
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
-#include "algo/track/frame_features_repository.h"
+#include "algo/services/feature_services.h"
 
 namespace algo
 {
@@ -26,7 +26,7 @@ namespace algo
     class GraphDescriptorUpdater
     {
     public:
-        GraphDescriptorUpdater(const FrameFeaturesRepository *frame_features_repo,
+        GraphDescriptorUpdater(const FeatureServices &feature_services,
                                const IDescriptorComputerStrategy &descriptor_computer);
 
         Descriptor UpdateDescriptor(const SceneGraph &graph, const Track &track) const;
@@ -34,7 +34,7 @@ namespace algo
     private:
         std::vector<Descriptor> GatherDescriptors(const SceneGraph &graph, const Track &track) const;
 
-        const FrameFeaturesRepository *frame_features_repo_;
+        const FeatureServices &feature_services_;
         const IDescriptorComputerStrategy &descriptor_computer_;
     };
 }

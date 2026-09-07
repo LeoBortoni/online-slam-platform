@@ -3,6 +3,7 @@
 #include <vector>
 #include <algorithm>
 #include <ranges>
+#include <cassert>
 
 #include <glog/logging.h>
 #include <fmt/format.h>
@@ -12,6 +13,15 @@
 
 namespace algo
 {
+    struct FeatureCorrespondence
+    {
+        FrameID frame1_id;
+        FrameID frame2_id;
+        FeatureIdx feature_idx_1;
+        FeatureIdx feature_idx_2;
+        Eigen::Vector2d pt2d_1;
+        Eigen::Vector2d pt2d_2;
+    };
 
     struct FramesObsevationMatches
     {
@@ -21,6 +31,23 @@ namespace algo
         Eigen::Matrix2Xd pts2d_2;
         std::vector<FeatureIdx> feature_idx_1;
         std::vector<FeatureIdx> feature_idx_2;
+
+        size_t MatchCount() const { return static_cast<size_t>(pts2d_1.cols()); }
+
+        FeatureCorrespondence MatchAt(size_t index) const
+        {
+            assert(index < MatchCount());
+            assert(index < feature_idx_1.size());
+            assert(index < feature_idx_2.size());
+
+            return FeatureCorrespondence{
+                .frame1_id = frame1_id,
+                .frame2_id = frame2_id,
+                .feature_idx_1 = feature_idx_1[index],
+                .feature_idx_2 = feature_idx_2[index],
+                .pt2d_1 = pts2d_1.col(index),
+                .pt2d_2 = pts2d_2.col(index)};
+        }
     };
 
     inline std::vector<FramesObsevationMatches> ToFramesObservationMatches(const std::vector<FrameData> &fds, const std::vector<FrameMatch> &fms)

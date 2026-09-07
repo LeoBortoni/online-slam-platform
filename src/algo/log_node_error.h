@@ -6,10 +6,11 @@
 #include <glog/logging.h>
 
 #include "algo/metrics/reproj_error.h"
+#include "algo/services/track_services.h"
 
 namespace algo
 {
-    inline void LogNodeReprojectionError(const Intrinsics &intrinsics, const SceneNode &node, const TrackRepository *repo)
+    inline void LogNodeReprojectionError(const Intrinsics &intrinsics, const SceneNode &node, const TrackServices *track_services)
     {
         size_t num_obs = node.GetObservations().size();
 
@@ -30,7 +31,7 @@ namespace algo
         for (size_t i = 0; i < num_obs; ++i)
         {
             const FeatureObservation &obs = node.GetObservations()[i];
-            const Track &track = repo->GetTrack(obs.track_id);
+            const Track &track = track_services->GetTrack(obs.track_id);
 
             pts_2d.col(i) = obs.pt2d;
             pts_3d.col(i) = track.pt3d;
