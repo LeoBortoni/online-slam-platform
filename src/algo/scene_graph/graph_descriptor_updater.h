@@ -6,6 +6,7 @@
 #include "algo/scene_graph/scene_graph.h"
 #include "algo/scene_graph/scene_node.h"
 #include "algo/services/feature_services.h"
+#include "algo/services/track_services.h"
 
 namespace algo
 {
@@ -27,14 +28,16 @@ namespace algo
     {
     public:
         GraphDescriptorUpdater(const FeatureServices &feature_services,
-                               const IDescriptorComputerStrategy &descriptor_computer);
+                               const IDescriptorComputerStrategy &descriptor_computer,
+                               TrackServices &track_services);
 
-        Descriptor UpdateDescriptor(const SceneGraph &graph, const Track &track) const;
+        void UpdateNodeDescriptor(SceneGraph *graph, const SceneNode &node);
 
     private:
         std::vector<Descriptor> GatherDescriptors(const SceneGraph &graph, const Track &track) const;
 
         const FeatureServices &feature_services_;
         const IDescriptorComputerStrategy &descriptor_computer_;
+        TrackServices &track_services_;
     };
 }

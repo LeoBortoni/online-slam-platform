@@ -48,7 +48,7 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
     algo::FeatureServices feature_services(nullptr);
     algo::TrackServices track_services(track_repo);
     algo::HammingDescriptorComputer descriptor_computer;
-    algo::GraphDescriptorUpdater descriptor_updater(feature_services, descriptor_computer);
+    algo::GraphDescriptorUpdater descriptor_updater(feature_services, descriptor_computer, track_services);
     algo::FirstNodeComputer first_node_computer(geometry_initializer, track_services, feature_services);
     algo::PnPSolver pnp_solver;
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);

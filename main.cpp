@@ -70,7 +70,7 @@ int main(int argc, char *argv[])
         feature_services.Add(fd.id, fd.frame_features);
     }
     algo::HammingDescriptorComputer descriptor_computer;
-    algo::GraphDescriptorUpdater descriptor_updater(feature_services, descriptor_computer);
+    algo::GraphDescriptorUpdater descriptor_updater(feature_services, descriptor_computer, track_services);
     algo::FirstNodeComputer first_node_computer(geometry_initializer, track_services, feature_services);
     algo::PnPSolver pnp_solver;
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);

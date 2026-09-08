@@ -35,8 +35,6 @@ namespace algo
         SequenceResult BuildGraphSequence(std::span<const FramesObsevationMatches> matches, SceneGraph *graph);
 
     private:
-        void ApplyDescriptorUpdate(const SceneGraph &graph, const SceneNode &node);
-
         const Intrinsics intrinsics_;
         NodeSequenceComputer &node_sequence_computer_;
         TrackServices &track_services_;

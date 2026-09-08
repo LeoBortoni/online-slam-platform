@@ -75,14 +75,20 @@ namespace algo
     }
 
     GraphDescriptorUpdater::GraphDescriptorUpdater(const FeatureServices &feature_services,
-                                                   const IDescriptorComputerStrategy &descriptor_computer)
-        : feature_services_(feature_services), descriptor_computer_(descriptor_computer)
+                                                   const IDescriptorComputerStrategy &descriptor_computer,
+                                                   TrackServices &track_services)
+        : feature_services_(feature_services), descriptor_computer_(descriptor_computer), track_services_(track_services)
     {
     }
 
-    Descriptor GraphDescriptorUpdater::UpdateDescriptor(const SceneGraph &graph, const Track &track) const
+    void GraphDescriptorUpdater::UpdateNodeDescriptor(SceneGraph *graph, const SceneNode &node)
     {
-        return descriptor_computer_.ComputeRepresentative(GatherDescriptors(graph, track));
+        for (const FeatureObservation &obs : node.GetObservations())
+        {
+            Track track = track_services_.GetTrack(obs.track_id);
+            track.representative_descriptor = descriptor_computer_.ComputeRepresentative(GatherDescriptors(*graph, track));
+            track_services_.Update(track);
+        }
     }
 
     std::vector<Descriptor> GraphDescriptorUpdater::GatherDescriptors(const SceneGraph &graph, const Track &track) const
