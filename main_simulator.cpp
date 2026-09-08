@@ -36,6 +36,9 @@ std::filesystem::path GetExePath()
 
 void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::RecordingStream *rec_ptr)
 {
+
+    constexpr bool kLocalRefinementEnabled = true;
+
     algo::PoseGuesser pose_guesser;
     algo::Triangulator triangulator;
     algo::ConsistenceTriangulationFilter triangulation_filter;
@@ -50,7 +53,8 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
     algo::PnPSolver pnp_solver;
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater);
+    algo::GraphNodeRefiner graph_node_refiner(intrinsics, track_services);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater, graph_node_refiner, kLocalRefinementEnabled);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_services);
     std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(fbs_nominal);

@@ -7,6 +7,7 @@
   "dependencies": [
     "gtest",
     "glog",
+    "ceres",
     "eigen3",
     "nlohmann-json",
     {

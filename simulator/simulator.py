@@ -195,18 +195,18 @@ def main() -> None:
     camera = cm.Camera(fx=2400.0, fy=2400.0, cx=960.0, cy=540.0, width=1920, height=1080)
     world = scene.Scene(num_features=30000, object_width=0.5, world_boundary=50).get_world()
     fps = 30
-    traj = trajectory_generators.SpiralTrajectory(fps,
-                                                  radius=12.0,
-                                                  y_start=-10.0,
-                                                  y_end=10.0,
-                                                  revolutions=2,
-                                                  angular_velocity_degree=20.0).generate()
-    # traj = trajectory_generators.RotateSquareTrajectory(fps, velocity=3.0, 
-    #                                                     turn_duration=3.0, 
-    #                                                     forward_duration=4.0, 
-    #                                                     rx_degree=20, 
-    #                                                     ry_degree=15, 
-    #                                                     rz_degree=0).generate()
+    # traj = trajectory_generators.SpiralTrajectory(fps,
+    #                                               radius=12.0,
+    #                                               y_start=-10.0,
+    #                                               y_end=10.0,
+    #                                               revolutions=2,
+    #                                               angular_velocity_degree=20.0).generate()
+    traj = trajectory_generators.RotateSquareTrajectory(fps, velocity=3.0, 
+                                                        turn_duration=3.0, 
+                                                        forward_duration=4.0, 
+                                                        rx_degree=20, 
+                                                        ry_degree=15, 
+                                                        rz_degree=0).generate()
     keyframe_obs = keyframe_matcher.KeyframeMatcher(step=5)
     simulator = Simulator(camera, world, traj, keyframe_obs)
     

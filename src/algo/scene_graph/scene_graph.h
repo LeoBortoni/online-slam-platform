@@ -16,6 +16,7 @@ namespace algo
         void AddNode(const SceneNode &node);
         void AddObservation(FrameID frame_id, const FeatureObservation &obs);
         void AddCovisibilityEdges(FrameID node_id, std::span<const CovisibilityEdge> edges);
+        void UpdateNodePose(FrameID node_id, const CameraPose &pose);
 
         const SceneNode &GetNode(FrameID id) const;
         std::span<const FrameID> GetObservingFrames(TrackID id) const;

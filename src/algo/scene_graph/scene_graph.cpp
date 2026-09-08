@@ -58,6 +58,11 @@ namespace algo
         }
     }
 
+    void SceneGraph::UpdateNodePose(FrameID node_id, const CameraPose &pose)
+    {
+        atlas_.GetNode(node_id).camera_pose = pose;
+    }
+
     const SceneNode &SceneGraph::GetNode(FrameID id) const
     {
         return atlas_.GetNode(id);

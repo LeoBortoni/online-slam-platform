@@ -6,6 +6,7 @@ find_package(fmt REQUIRED)
 find_package(rerun_sdk CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED)
 find_package(nlohmann_json REQUIRED)
+find_package(Ceres CONFIG REQUIRED)
 
 add_library(algo
     atlas.h
@@ -33,6 +34,8 @@ add_library(algo
     odometry/pose_guesser.h
     odometry/triangulator.h
     odometry/pnp.h
+    odometry/refine_points.h
+    odometry/refine_points.cpp
     points_from_matches.h
     scene_graph/scene_graph.h
     scene_graph/scene_graph.cpp
@@ -45,6 +48,8 @@ add_library(algo
     scene_graph/graph_sequencer.cpp
     scene_graph/graph_descriptor_updater.h
     scene_graph/graph_descriptor_updater.cpp
+    scene_graph/graph_node_refiner.h
+    scene_graph/graph_node_refiner.cpp
     repositories/frame_features_repository.cpp
     repositories/frame_features_repository.h
     repositories/track_repository.cpp
@@ -77,6 +82,7 @@ target_link_libraries(
     fmt::fmt
     Eigen3::Eigen
     nlohmann_json::nlohmann_json
+    Ceres::ceres
 )
 
 add_executable(algo_tests

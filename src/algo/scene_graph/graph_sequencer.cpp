@@ -1,7 +1,5 @@
 #include "algo/scene_graph/graph_sequencer.h"
 
-#include <cassert>
-#include <ranges>
 #include <glog/logging.h>
 #include <fmt/format.h>
 
@@ -55,6 +53,11 @@ namespace algo
 
             std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(*graph, node2);
             graph->AddCovisibilityEdges(node2.Id(), covisibility_edges);
+
+            if (local_refinement_enabled_)
+            {
+                graph_node_refiner_.RefineGraphNode(graph, graph->GetNode(node2.Id()));
+            }
 
             LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
             LOG(INFO) << fmt::format("Tracks Observed: {}", node2.GetObservations().size());

@@ -36,6 +36,8 @@ std::filesystem::path GetExePath()
 
 int main(int argc, char *argv[])
 {
+    constexpr bool kLocalRefinementEnabled = true;
+
     core::InitLogging(argv[0], GetExePath() / ".." / ".." / ".." / "logs");
 
     auto video_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "trajectory_simulation.mp4").string();
@@ -73,7 +75,8 @@ int main(int argc, char *argv[])
     algo::PnPSolver pnp_solver;
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater);
+    algo::GraphNodeRefiner graph_node_refiner(intrinsics, track_services);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater, graph_node_refiner, kLocalRefinementEnabled);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_services);
     std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(sim_fobs_file);
