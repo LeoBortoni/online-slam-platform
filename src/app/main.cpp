@@ -6,6 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 
+#include "app/command_parser.h"
+
 #include "algo/atlas.h"
 #include "algo/repositories/frame_features_repository.h"
 #include "algo/services/feature_services.h"
@@ -13,10 +15,11 @@
 #include "algo/scene_graph/graph_descriptor_updater.h"
 #include "algo/features/features_detector.h"
 #include "algo/features/features_matcher.h"
+#include "algo/odometry/keyframe_selector.h"
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
 #include "core/logging_init.h"
-#include "algo/video_features_matcher.h"
+#include "algo/keyframe_matcher.h"
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
 #include "visualizer/cloud_visualizer.h"
@@ -27,32 +30,35 @@
 #include "algo/metrics/epipolar_error.h"
 #include "algo/frames_observation.h"
 
-std::filesystem::path GetExePath()
-{
-    wchar_t path[MAX_PATH] = {0};
-    GetModuleFileNameW(NULL, path, MAX_PATH);
-    return std::filesystem::path(path).parent_path();
-}
-
 int main(int argc, char *argv[])
 {
-    constexpr bool kLocalRefinementEnabled = true;
+    core::InitLogging(argv[0], std::filesystem::path(PROJECT_ROOT_DIR) / "logs");
 
-    core::InitLogging(argv[0], GetExePath() / ".." / ".." / ".." / "logs");
+    std::expected<app::CommandLineOptions, std::string> parsed_options = app::ParseCommandLine(argc, argv);
 
-    auto video_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "trajectory_simulation.mp4").string();
-    auto intrinsics_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
-    auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "f_obs_matches_nominal.json").string();
+    if (!parsed_options)
+    {
+        LOG(ERROR) << parsed_options.error();
+        return 1;
+    }
 
-    algo::OrbFeauturesDetector features_detector(2000);
+    const app::CommandLineOptions &options = parsed_options.value();
+
+    LOG(INFO) << fmt::format("Parameters: video={}, intrinsics={}, refine={}, features={}, min_keyframe_confidence={}",
+                             options.video_filepath, options.intrinsics_filepath,
+                             options.refine_enabled, options.detector_features, options.min_keyframe_confidence);
+
+    algo::OrbFeauturesDetector features_detector(options.detector_features);
     algo::FrameProcessor frame_processor(features_detector, false);
-    algo::VideoProcessor video_processor(frame_processor, 5);
+    algo::VideoProcessor video_processor(frame_processor, 1);
     algo::FeaturesMatcher features_matcher;
-    algo::VideoFeaturesMatcher video_features_matcher(features_matcher);
+    algo::KeyFrameMatcher keyframe_matcher(
+        features_matcher,
+        algo::KeyFrameCriteria{.min_keyframe_confidence = options.min_keyframe_confidence});
 
-    std::vector<algo::FrameData> video_frame_data = video_processor.ProcessVideo(video_file).value();
-    std::vector<algo::FrameMatch> video_frames_match = video_features_matcher.MatchesFromVideo(video_frame_data);
-    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(intrinsics_file).value();
+    std::vector<algo::FrameData> video_frame_data = video_processor.ProcessVideo(options.video_filepath).value();
+    std::vector<algo::FrameMatch> video_frames_match = keyframe_matcher.MatchesFromVideo(video_frame_data);
+    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(options.intrinsics_filepath).value();
 
     // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 4, 1000);
 
@@ -76,10 +82,9 @@ int main(int argc, char *argv[])
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
     algo::GraphNodeRefiner graph_node_refiner(intrinsics, track_services);
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater, graph_node_refiner, kLocalRefinementEnabled);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater, graph_node_refiner, options.refine_enabled);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_services);
-    std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(sim_fobs_file);
     std::vector<algo::FramesObsevationMatches> frames_observations = algo::ToFramesObservationMatches(video_frame_data, video_frames_match);
 
     try
@@ -87,12 +92,11 @@ int main(int argc, char *argv[])
         LOG(INFO) << "Starts reconstruction";
         auto res2 = video_reconstructor.Reconstruct(intrinsics, frames_observations);
         LOG(INFO) << "Ends reconstruction";
-        visualizer::PlotReconstruction(res2.value().get(), &track_services, intrinsics);
 
-        auto output_graph = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "graph_result.json").string();
-        auto output_frames_observation = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_result.json").string();
+        auto output_graph = (std::filesystem::path(PROJECT_ROOT_DIR) / "simulator" / "out" / "graph_result.json").string();
         services::SerializeGraph(res2.value().get(), output_graph);
-        services::SerializeFramesObservationMatches(frames_observations, output_frames_observation);
+
+        visualizer::PlotReconstruction(res2.value().get(), &track_services, intrinsics);
     }
     catch (std::exception e)
     {

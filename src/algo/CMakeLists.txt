@@ -34,6 +34,8 @@ add_library(algo
     odometry/pose_guesser.h
     odometry/triangulator.h
     odometry/pnp.h
+    odometry/keyframe_selector.h
+    odometry/keyframe_selector.cpp
     odometry/refine_points.h
     odometry/refine_points.cpp
     points_from_matches.h
@@ -58,8 +60,8 @@ add_library(algo
     services/feature_services.h
     services/track_services.cpp
     services/track_services.h
-    video_features_matcher.cpp
-    video_features_matcher.h
+    keyframe_matcher.cpp
+    keyframe_matcher.h
     video_processor.cpp
     video_processor.h
     video_reconstructor.cpp

@@ -1,0 +1,113 @@
+#include "keyframe_matcher.h"
+
+#include <vector>
+
+#include <glog/logging.h>
+#include <fmt/format.h>
+#include <opencv2/opencv.hpp>
+
+#include "core.h"
+
+namespace algo
+{
+    namespace
+    {
+        std::vector<FeatureMatch> FilterMatchesByEpipolarGeometry(const std::vector<FeaturePoint> &kp1,
+                                                                  const std::vector<FeaturePoint> &kp2,
+                                                                  const std::vector<FeatureMatch> &raw_matches)
+        {
+            if (raw_matches.size() < 8)
+            {
+                return raw_matches;
+            }
+
+            std::vector<cv::Point2f> pts1;
+            std::vector<cv::Point2f> pts2;
+            pts1.reserve(raw_matches.size());
+            pts2.reserve(raw_matches.size());
+
+            for (const FeatureMatch &m : raw_matches)
+            {
+                pts1.emplace_back(kp1[m.feature_1_idx].x, kp1[m.feature_1_idx].y);
+                pts2.emplace_back(kp2[m.feature_2_idx].x, kp2[m.feature_2_idx].y);
+            }
+
+            std::vector<uchar> inlier_mask;
+            cv::findFundamentalMat(pts1, pts2, cv::FM_RANSAC, 1.2, 0.999, inlier_mask);
+
+            std::vector<FeatureMatch> filtered_matches;
+            filtered_matches.reserve(raw_matches.size());
+
+            for (size_t i = 0; i < inlier_mask.size(); ++i)
+            {
+                if (inlier_mask[i])
+                {
+                    filtered_matches.push_back(raw_matches[i]);
+                }
+            }
+
+            return filtered_matches;
+        }
+
+        std::pair<Eigen::Matrix2Xd, Eigen::Matrix2Xd> CorrespondencePoints(
+            const std::vector<FeaturePoint> &reference_kp,
+            const std::vector<FeaturePoint> &candidate_kp,
+            const std::vector<FeatureMatch> &matches)
+        {
+            Eigen::Matrix2Xd reference_pts(2, matches.size());
+            Eigen::Matrix2Xd candidate_pts(2, matches.size());
+
+            for (size_t i = 0; i < matches.size(); ++i)
+            {
+                const FeatureMatch &m = matches[i];
+                reference_pts.col(i) << reference_kp[m.feature_1_idx].x, reference_kp[m.feature_1_idx].y;
+                candidate_pts.col(i) << candidate_kp[m.feature_2_idx].x, candidate_kp[m.feature_2_idx].y;
+            }
+
+            return {reference_pts, candidate_pts};
+        }
+    }
+
+    std::vector<FrameMatch> KeyFrameMatcher::MatchesFromVideo(const std::vector<FrameData> &frames_data)
+    {
+        if (frames_data.size() < 2)
+        {
+            return {};
+        }
+
+        std::vector<FrameMatch> keyframe_matches;
+
+        size_t reference_idx = 0;
+        for (size_t i = 1; i < frames_data.size(); i++)
+        {
+            const FrameData &reference = frames_data[reference_idx];
+            const FrameData &candidate = frames_data[i];
+
+            std::vector<FeatureMatch> matches = features_matcher_.GetMatch(reference.frame_features, candidate.frame_features);
+            std::vector<FeatureMatch> filtered = FilterMatchesByEpipolarGeometry(
+                reference.frame_features.feature_pts, candidate.frame_features.feature_pts, matches);
+
+            auto [reference_pts, candidate_pts] = CorrespondencePoints(
+                reference.frame_features.feature_pts, candidate.frame_features.feature_pts, filtered);
+
+            if (!IsKeyFrame(reference_pts, candidate_pts, criteria_))
+            {
+                continue;
+            }
+
+            LOG(INFO) << fmt::format("Keyframe {} -> {} ({} frames apart): {} matches",
+                                     reference.id, candidate.id, i - reference_idx, filtered.size());
+
+            keyframe_matches.emplace_back(
+                FrameMatch{.frame1 = reference.id,
+                           .frame2 = candidate.id,
+                           .features_match = std::move(filtered)});
+
+            reference_idx = i;
+        }
+
+        LOG(INFO) << fmt::format("Keyframes selected: {} from {} frames", keyframe_matches.size(), frames_data.size());
+
+        return keyframe_matches;
+    }
+}

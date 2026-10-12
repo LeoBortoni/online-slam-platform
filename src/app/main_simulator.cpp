@@ -6,6 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 
+#include "app/command_parser.h"
+
 #include "algo/atlas.h"
 #include "algo/repositories/frame_features_repository.h"
 #include "algo/services/feature_services.h"
@@ -16,7 +18,6 @@
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
 #include "core/logging_init.h"
-#include "algo/video_features_matcher.h"
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
 #include "visualizer/cloud_visualizer.h"
@@ -34,11 +35,8 @@ std::filesystem::path GetExePath()
     return std::filesystem::path(path).parent_path();
 }
 
-void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::RecordingStream *rec_ptr)
+void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, bool refine_enabled, rerun::RecordingStream *rec_ptr)
 {
-
-    constexpr bool kLocalRefinementEnabled = true;
-
     algo::PoseGuesser pose_guesser;
     algo::Triangulator triangulator;
     algo::ConsistenceTriangulationFilter triangulation_filter;
@@ -54,29 +52,38 @@ void Reconstruct(algo::Intrinsics intrinsics, std::string fbs_nominal, rerun::Re
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter, track_services, feature_services);
     algo::SceneGraphFactory graph_factory(atlas_ptr.get());
     algo::GraphNodeRefiner graph_node_refiner(intrinsics, track_services);
-    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater, graph_node_refiner, kLocalRefinementEnabled);
+    algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, track_services, descriptor_updater, graph_node_refiner, refine_enabled);
 
     algo::VideoReconstructor video_reconstructor(first_node_computer, graph_sequencer, graph_factory, track_services);
     std::vector<algo::FramesObsevationMatches> simulator_fobs = services::DeserializeFramesObservationMatches(fbs_nominal);
     LOG(INFO) << "Starts reconstruction";
     auto res2 = video_reconstructor.Reconstruct(intrinsics, simulator_fobs);
     LOG(INFO) << "Ends reconstruction";
+    auto output_graph = (std::filesystem::path(PROJECT_ROOT_DIR) / "simulator" / "out" / "graph_result.json").string();
+    services::SerializeGraph(res2.value().get(), output_graph);
     visualizer::PlotReconstruction(res2.value().get(), &track_services, intrinsics, rec_ptr);
 }
 
 int main(int argc, char *argv[])
 {
-    core::InitLogging(argv[0], GetExePath() / ".." / ".." / ".." / "logs");
+    core::InitLogging(argv[0], std::filesystem::path(PROJECT_ROOT_DIR) / "logs");
 
-    auto intrinsics_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "camera_intrinsics.json").string();
-    auto sim_fobs_file2 = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "f_obs_matches_nominal.json").string();
-    // auto sim_fobs_file = (GetExePath() / ".." / ".." / ".." / "simulator" / "out" / "frames_observation_nominal_tilted.json").string();
+    std::expected<app::CommandLineOptions, std::string> parsed_options = app::ParseCommandLine(argc, argv);
 
-    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(intrinsics_file).value();
+    if (!parsed_options)
+    {
+        LOG(ERROR) << parsed_options.error();
+        return 1;
+    }
+
+    const app::CommandLineOptions &options = parsed_options.value();
+
+    auto sim_fobs_file2 = options.nominal_filepath;
+
+    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(options.intrinsics_filepath).value();
     rerun::RecordingStream rec("Reconstruction");
     auto err = rec.spawn();
-    // Reconstruct(intrinsics, sim_fobs_file, &rec);
-    Reconstruct(intrinsics, sim_fobs_file2, &rec);
+    Reconstruct(intrinsics, sim_fobs_file2, options.refine_enabled, &rec);
 
     return 0;
 }
