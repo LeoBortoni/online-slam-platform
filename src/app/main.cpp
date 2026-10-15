@@ -1,3 +1,5 @@
+#include <expected>
+#include <optional>
 #include <vector>
 #include <filesystem>
 #include <windows.h>
@@ -19,7 +21,7 @@
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
 #include "core/logging_init.h"
-#include "algo/keyframe_matcher.h"
+#include "algo/key_match_selector.h"
 #include "algo/video_processor.h"
 #include "algo/video_reconstructor.h"
 #include "visualizer/cloud_visualizer.h"
@@ -44,20 +46,30 @@ int main(int argc, char *argv[])
 
     const app::CommandLineOptions &options = parsed_options.value();
 
-    LOG(INFO) << fmt::format("Parameters: video={}, intrinsics={}, refine={}, features={}, min_keyframe_confidence={}",
+    LOG(INFO) << fmt::format("Parameters: video={}, intrinsics={}, refine={}, features={}, min_homography_error_px={}, max_track_loss={}",
                              options.video_filepath, options.intrinsics_filepath,
-                             options.refine_enabled, options.detector_features, options.min_keyframe_confidence);
+                             options.refine_enabled, options.detector_features, options.min_homography_error_px,
+                             options.max_track_loss ? fmt::format("{}", *options.max_track_loss) : std::string("off"));
 
     algo::OrbFeauturesDetector features_detector(options.detector_features);
     algo::FrameProcessor frame_processor(features_detector, false);
     algo::VideoProcessor video_processor(frame_processor, 1);
     algo::FeaturesMatcher features_matcher;
-    algo::KeyFrameMatcher keyframe_matcher(
+    algo::KeyMatchSelector key_match_selector(
         features_matcher,
-        algo::KeyFrameCriteria{.min_keyframe_confidence = options.min_keyframe_confidence});
+        algo::KeyFrameCriteria{.min_homography_error_px = options.min_homography_error_px},
+        options.max_track_loss);
 
     std::vector<algo::FrameData> video_frame_data = video_processor.ProcessVideo(options.video_filepath).value();
-    std::vector<algo::FrameMatch> video_frames_match = keyframe_matcher.MatchesFromVideo(video_frame_data);
+    std::vector<algo::FrameMatch> video_frames_match;
+    for (const algo::FrameData &frame_data : video_frame_data)
+    {
+        if (std::optional<algo::FrameMatch> keyframe = key_match_selector.Append(frame_data))
+        {
+            video_frames_match.push_back(std::move(*keyframe));
+        }
+    }
+    LOG(INFO) << fmt::format("Keyframes selected: {} from {} frames", video_frames_match.size(), video_frame_data.size());
     algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(options.intrinsics_filepath).value();
 
     // visualizer::VisualizeVideoMatches(video_frames_match, video_frame_data, 4, 1000);

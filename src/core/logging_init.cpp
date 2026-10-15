@@ -9,8 +9,6 @@ namespace core
 {
     namespace
     {
-        constexpr size_t kMaxLogFiles = 3;
-
         void PruneOldLogs(const std::filesystem::path &log_dir)
         {
             std::vector<std::filesystem::directory_entry> files;
@@ -25,6 +23,7 @@ namespace core
             std::sort(files.begin(), files.end(), [](const auto &a, const auto &b)
                       { return a.last_write_time() < b.last_write_time(); });
 
+            constexpr size_t kMaxLogFiles = 3;
             while (files.size() >= kMaxLogFiles)
             {
                 std::filesystem::remove(files.front().path());

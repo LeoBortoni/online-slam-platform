@@ -1,6 +1,7 @@
 #pragma once
 
 #include <expected>
+#include <optional>
 #include <string>
 
 namespace app
@@ -12,7 +13,8 @@ namespace app
         std::string nominal_filepath;
         bool refine_enabled = true;
         int detector_features = 2000;
-        double min_keyframe_confidence = 0.5;
+        double min_homography_error_px = 5.0;
+        std::optional<double> max_track_loss;
     };
 
     std::expected<CommandLineOptions, std::string> ParseCommandLine(int argc, const char *const *argv);

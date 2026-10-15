@@ -6,7 +6,7 @@ namespace algo
 {
     struct KeyFrameCriteria
     {
-        double min_keyframe_confidence = 0.5;
+        double min_homography_error_px = 5.0;
     };
 
     bool IsKeyFrame(const Eigen::Matrix2Xd &reference_pts,

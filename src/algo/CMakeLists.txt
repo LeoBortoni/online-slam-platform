@@ -60,8 +60,8 @@ add_library(algo
     services/feature_services.h
     services/track_services.cpp
     services/track_services.h
-    keyframe_matcher.cpp
-    keyframe_matcher.h
+    key_match_selector.cpp
+    key_match_selector.h
     video_processor.cpp
     video_processor.h
     video_reconstructor.cpp

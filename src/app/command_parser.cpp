@@ -16,7 +16,8 @@ namespace app
         cli.add_option("--nominal", options.nominal_filepath, "Path to the nominal frame-match json.");
         cli.add_option("--refine", options.refine_enabled, "Run the local bundle adjustment on every new node.");
         cli.add_option("--features", options.detector_features, "Features the detector extracts per frame.");
-        cli.add_option("--min-keyframe-confidence", options.min_keyframe_confidence, "Confidence (0-1) that the viewpoint moved enough to accept a keyframe.");
+        cli.add_option("--min-homography-error-px", options.min_homography_error_px, "Median homography fitting error (px) at which a frame becomes a keyframe.");
+        cli.add_option("--max-track-loss", options.max_track_loss, "Share (0-1) of the reference's tracks that may be lost before a keyframe is forced. Unset disables the check.");
 
         cli.set_config("--config", "config/config.ini", "Read the parameters from a config file.");
 

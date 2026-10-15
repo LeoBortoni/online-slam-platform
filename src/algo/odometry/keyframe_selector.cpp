@@ -1,72 +1,104 @@
 #include "algo/odometry/keyframe_selector.h"
 
-#include <cstdint>
-#include <numeric>
-#include <vector>
+#include <algorithm>
+#include <numbers>
+#include <optional>
+#include <string>
 
+#include <Eigen/Dense>
 #include <fmt/format.h>
 #include <glog/logging.h>
-#include <opencv2/opencv.hpp>
 
 namespace algo
 {
     namespace
     {
-        struct KeyframeScore
+        std::optional<Eigen::Matrix3d> NormalizingTransform(const Eigen::Matrix2Xd &pts)
         {
-            Eigen::Index correspondences;
-            Eigen::Index explained;
-            double confidence;
-        };
+            const Eigen::Vector2d centroid = pts.rowwise().mean();
+            const double mean_distance = (pts.colwise() - centroid).colwise().norm().mean();
 
-        KeyframeScore ComputeKeyframeScore(const Eigen::Matrix2Xd &reference_pts,
-                                           const Eigen::Matrix2Xd &candidate_pts)
+            if (mean_distance <= 0.0)
+            {
+                return std::nullopt;
+            }
+
+            const double scale = std::numbers::sqrt2 / mean_distance;
+            Eigen::Matrix3d transform;
+            transform << scale, 0.0, -scale * centroid.x(),
+                0.0, scale, -scale * centroid.y(),
+                0.0, 0.0, 1.0;
+
+            return transform;
+        }
+
+        std::optional<Eigen::Matrix3d> FitHomography(const Eigen::Matrix2Xd &reference_pts,
+                                                     const Eigen::Matrix2Xd &candidate_pts)
         {
-            constexpr Eigen::Index kMinPointsForHomography = 4;
+            const std::optional<Eigen::Matrix3d> reference_transform = NormalizingTransform(reference_pts);
+            const std::optional<Eigen::Matrix3d> candidate_transform = NormalizingTransform(candidate_pts);
+
+            if (!reference_transform || !candidate_transform)
+            {
+                return std::nullopt;
+            }
+
+            const Eigen::Matrix2Xd reference = (*reference_transform * reference_pts.colwise().homogeneous()).topRows<2>();
+            const Eigen::Matrix2Xd candidate = (*candidate_transform * candidate_pts.colwise().homogeneous()).topRows<2>();
+
+            Eigen::MatrixXd design(2 * reference.cols(), 9);
+
+            for (Eigen::Index i = 0; i < reference.cols(); ++i)
+            {
+                const double x = reference(0, i);
+                const double y = reference(1, i);
+                const double u = candidate(0, i);
+                const double v = candidate(1, i);
+
+                design.row(2 * i) << x, y, 1.0, 0.0, 0.0, 0.0, -u * x, -u * y, -u;
+                design.row(2 * i + 1) << 0.0, 0.0, 0.0, x, y, 1.0, -v * x, -v * y, -v;
+            }
+
+            const Eigen::JacobiSVD<Eigen::MatrixXd> svd(design, Eigen::ComputeFullV);
+            const Eigen::Matrix<double, 9, 1> nullspace = svd.matrixV().col(8);
+            const Eigen::Matrix3d normalized_homography =
+                Eigen::Map<const Eigen::Matrix<double, 3, 3, Eigen::RowMajor>>(nullspace.data());
+
+            return candidate_transform->inverse() * normalized_homography * *reference_transform;
+        }
+
+        std::optional<double> HomographyErrorPx(const Eigen::Matrix2Xd &reference_pts,
+                                                const Eigen::Matrix2Xd &candidate_pts)
+        {
             const Eigen::Index total = reference_pts.cols();
 
             if (total != candidate_pts.cols())
             {
                 LOG(ERROR) << fmt::format("Keyframe selector: {} reference points but {} candidate points",
                                           total, candidate_pts.cols());
-                return {total, 0, 1.0};
+                return std::nullopt;
             }
 
+            constexpr Eigen::Index kMinPointsForHomography = 4;
             if (total < kMinPointsForHomography)
             {
-                LOG(INFO) << fmt::format("Keyframe selector: only {} correspondences, homography needs {}",
-                                         total, kMinPointsForHomography);
-                return {total, 0, 1.0};
+                return std::nullopt;
             }
 
-            std::vector<cv::Point2f> reference;
-            std::vector<cv::Point2f> candidate;
-            reference.reserve(total);
-            candidate.reserve(total);
+            const std::optional<Eigen::Matrix3d> homography = FitHomography(reference_pts, candidate_pts);
 
-            for (Eigen::Index i = 0; i < total; ++i)
+            if (!homography)
             {
-                reference.emplace_back(static_cast<float>(reference_pts(0, i)),
-                                       static_cast<float>(reference_pts(1, i)));
-                candidate.emplace_back(static_cast<float>(candidate_pts(0, i)),
-                                       static_cast<float>(candidate_pts(1, i)));
+                return std::nullopt;
             }
 
-            std::vector<uint8_t> inlier_mask;
-            constexpr double kRansacThresholdPx = 3.0;
-            cv::Mat homography = cv::findHomography(reference, candidate, cv::RANSAC,
-                                                    kRansacThresholdPx, inlier_mask);
+            const Eigen::Matrix2Xd predicted = (*homography * reference_pts.colwise().homogeneous()).colwise().hnormalized();
+            Eigen::VectorXd residuals = (candidate_pts - predicted).colwise().norm().transpose();
 
-            if (homography.empty())
-            {
-                LOG(INFO) << fmt::format("Keyframe selector: homography fit failed on {} correspondences", total);
-                return {total, 0, 1.0};
-            }
+            auto middle = residuals.begin() + residuals.size() / 2;
+            std::nth_element(residuals.begin(), middle, residuals.end());
 
-            const Eigen::Index explained = static_cast<Eigen::Index>(
-                std::accumulate(inlier_mask.begin(), inlier_mask.end(), size_t{0}));
-
-            return {total, explained, static_cast<double>(total - explained) / static_cast<double>(total)};
+            return *middle;
         }
     }
 
@@ -74,12 +106,12 @@ namespace algo
                     const Eigen::Matrix2Xd &candidate_pts,
                     KeyFrameCriteria criteria)
     {
-        const KeyframeScore score = ComputeKeyframeScore(reference_pts, candidate_pts);
-        const bool is_keyframe = score.confidence >= criteria.min_keyframe_confidence;
+        const std::optional<double> error_px = HomographyErrorPx(reference_pts, candidate_pts);
+        const bool is_keyframe = error_px.has_value() && *error_px >= criteria.min_homography_error_px;
 
-        LOG(INFO) << fmt::format("Keyframe confidence {:.3f} (min {:.2f}): {}/{} correspondences explained by homography -> {}",
-                                 score.confidence, criteria.min_keyframe_confidence,
-                                 score.explained, score.correspondences,
+        LOG(INFO) << fmt::format("Keyframe homography error {} px (min {:.2f} px) over {} correspondences -> {}",
+                                 error_px ? fmt::format("{:.2f}", *error_px) : std::string("n/a"),
+                                 criteria.min_homography_error_px, candidate_pts.cols(),
                                  is_keyframe ? "keyframe" : "skip");
 
         return is_keyframe;

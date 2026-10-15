@@ -1,0 +1,26 @@
+#pragma once
+
+#include <optional>
+
+#include "core.h"
+#include "contracts/i_features_matcher.h"
+#include "algo/odometry/keyframe_selector.h"
+
+namespace algo
+{
+    class KeyMatchSelector
+    {
+    public:
+        KeyMatchSelector(IFeaturesMatcher &features_matcher, KeyFrameCriteria criteria, std::optional<double> max_track_loss)
+            : features_matcher_(features_matcher), criteria_(criteria), max_track_loss_(max_track_loss) {}
+
+        std::optional<FrameMatch> Append(const FrameData &frame);
+
+    private:
+        IFeaturesMatcher &features_matcher_;
+        KeyFrameCriteria criteria_;
+        std::optional<double> max_track_loss_;
+        std::optional<FrameData> reference_;
+        int reference_peak_tracks_ = 0;
+    };
+}

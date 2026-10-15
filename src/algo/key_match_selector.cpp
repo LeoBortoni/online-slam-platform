@@ -1,5 +1,7 @@
-#include "keyframe_matcher.h"
+#include "key_match_selector.h"
 
+#include <algorithm>
+#include <optional>
 #include <vector>
 
 #include <glog/logging.h>
@@ -68,46 +70,49 @@ namespace algo
         }
     }
 
-    std::vector<FrameMatch> KeyFrameMatcher::MatchesFromVideo(const std::vector<FrameData> &frames_data)
+    std::optional<FrameMatch> KeyMatchSelector::Append(const FrameData &frame)
     {
-        if (frames_data.size() < 2)
+        if (!reference_)
         {
-            return {};
+            reference_ = frame;
+            return std::nullopt;
         }
 
-        std::vector<FrameMatch> keyframe_matches;
+        std::vector<FeatureMatch> matches = features_matcher_.GetMatch(reference_->frame_features, frame.frame_features);
+        std::vector<FeatureMatch> filtered = FilterMatchesByEpipolarGeometry(
+            reference_->frame_features.feature_pts, frame.frame_features.feature_pts, matches);
 
-        size_t reference_idx = 0;
-        for (size_t i = 1; i < frames_data.size(); i++)
+        constexpr size_t kMinTrackedCorrespondences = 30;
+        if (filtered.size() < kMinTrackedCorrespondences)
         {
-            const FrameData &reference = frames_data[reference_idx];
-            const FrameData &candidate = frames_data[i];
-
-            std::vector<FeatureMatch> matches = features_matcher_.GetMatch(reference.frame_features, candidate.frame_features);
-            std::vector<FeatureMatch> filtered = FilterMatchesByEpipolarGeometry(
-                reference.frame_features.feature_pts, candidate.frame_features.feature_pts, matches);
-
-            auto [reference_pts, candidate_pts] = CorrespondencePoints(
-                reference.frame_features.feature_pts, candidate.frame_features.feature_pts, filtered);
-
-            if (!IsKeyFrame(reference_pts, candidate_pts, criteria_))
-            {
-                continue;
-            }
-
-            LOG(INFO) << fmt::format("Keyframe {} -> {} ({} frames apart): {} matches",
-                                     reference.id, candidate.id, i - reference_idx, filtered.size());
-
-            keyframe_matches.emplace_back(
-                FrameMatch{.frame1 = reference.id,
-                           .frame2 = candidate.id,
-                           .features_match = std::move(filtered)});
-
-            reference_idx = i;
+            LOG(INFO) << fmt::format("Tracking lost: frame {} shares {} correspondences with reference {}, needs {}",
+                                     frame.id, filtered.size(), reference_->id, kMinTrackedCorrespondences);
+            return std::nullopt;
         }
 
-        LOG(INFO) << fmt::format("Keyframes selected: {} from {} frames", keyframe_matches.size(), frames_data.size());
+        auto [reference_pts, candidate_pts] = CorrespondencePoints(
+            reference_->frame_features.feature_pts, frame.frame_features.feature_pts, filtered);
+        const int tracks = static_cast<int>(candidate_pts.cols());
+        reference_peak_tracks_ = std::max(reference_peak_tracks_, tracks);
+        const bool tracks_decayed = max_track_loss_ && tracks <= (1.0 - *max_track_loss_) * reference_peak_tracks_;
 
-        return keyframe_matches;
+        if (!tracks_decayed && !IsKeyFrame(reference_pts, candidate_pts, criteria_))
+        {
+            return std::nullopt;
+        }
+
+        LOG(INFO) << fmt::format("Keyframe {} -> {} ({} frames apart): {} matches{}",
+                                 reference_->id, frame.id, frame.id - reference_->id, filtered.size(),
+                                 tracks_decayed ? fmt::format(", forced by track decay ({} of peak {})",
+                                                              tracks, reference_peak_tracks_)
+                                                : "");
+
+        FrameMatch keyframe_match{.frame1 = reference_->id,
+                                  .frame2 = frame.id,
+                                  .features_match = std::move(filtered)};
+        reference_ = frame;
+        reference_peak_tracks_ = 0;
+
+        return keyframe_match;
     }
 }
