@@ -98,6 +98,7 @@ namespace algo
 
         if (!tracks_decayed && !IsKeyFrame(reference_pts, candidate_pts, criteria_))
         {
+            // Didnt decay and is not keyframe: return.
             return std::nullopt;
         }
 
