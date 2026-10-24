@@ -4,10 +4,8 @@ find_package(rerun_sdk CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED)
 
 add_library(visualizer 
-    cloud_visualizer.h
-    cloud_visualizer.cpp
-    video_matches.h
-    video_matches.cpp
+    online_slam_visualizer.h
+    online_slam_visualizer.cpp
     )
 
 target_include_directories(visualizer PUBLIC "./")
@@ -16,6 +14,7 @@ target_link_libraries(
   visualizer
   PUBLIC
     algo
+    model
     opencv_core
     fmt::fmt
     rerun_sdk

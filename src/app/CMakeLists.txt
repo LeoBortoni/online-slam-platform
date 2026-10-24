@@ -9,25 +9,14 @@ target_link_libraries(
   PUBLIC
     CLI11::CLI11)
 
-add_executable(app main.cpp)
+add_executable(app_online_slam main_online_slam.cpp)
 
 target_link_libraries(
-  app
+  app_online_slam
   PUBLIC
-    algo
+    model
     visualizer
-    services
     command_parser)
 
-add_executable(app_simulator main_simulator.cpp)
-
-target_link_libraries(
-  app_simulator
-  PUBLIC
-    algo
-    visualizer
-    services
-    command_parser)
-
-set_target_properties(app app_simulator
+set_target_properties(app_online_slam
     PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})

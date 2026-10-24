@@ -11,6 +11,6 @@ namespace algo
     {
     public:
         virtual ~IFrameProcessor() = default;
-        virtual std::optional<FrameData> ProcessFrame(const cv::Mat &frame, FrameID id) = 0;
+        virtual ProcessedFrame ProcessFrame(const cv::Mat &frame, FrameID id) = 0;
     };
 }

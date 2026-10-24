@@ -13,7 +13,6 @@ namespace app
 
         cli.add_option("--intrinsics", options.intrinsics_filepath, "Path to the camera intrinsics json.");
         cli.add_option("--video", options.video_filepath, "Path to the input video.");
-        cli.add_option("--nominal", options.nominal_filepath, "Path to the nominal frame-match json.");
         cli.add_option("--refine", options.refine_enabled, "Run the local bundle adjustment on every new node.");
         cli.add_option("--features", options.detector_features, "Features the detector extracts per frame.");
         cli.add_option("--min-homography-error-px", options.min_homography_error_px, "Median homography fitting error (px) at which a frame becomes a keyframe.");

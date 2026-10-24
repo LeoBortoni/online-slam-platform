@@ -77,4 +77,9 @@ namespace algo
     {
         return atlas_.GetAllNodes();
     }
+
+    std::span<const Track *const> SceneGraph::GetAllTracks() const
+    {
+        return atlas_.GetAllTracks();
+    }
 }

@@ -3,3 +3,4 @@ out
 __pycache__
 CLAUDE.MD
 logs
+tools

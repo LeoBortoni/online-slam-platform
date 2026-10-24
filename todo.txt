@@ -1,19 +1,14 @@
 # Pending
-refactor reconsturction entity
-rename frameObservations to FrameObervationMatches. Remove descriptors from it.
-Intrinsics to class, mpt estimator.
+Write tests. TDD.
+Bug in keyframe match: the lost reference is there forever. (not a bug before, now perhaps.)
+Refactor online slam model track
+refactor feature services. Crossing too many layers.
+Graphbuilder should return some state: failed init, failed lost track, succcess
+improve frame undistortion: FrameProcessor::ProcessFrame remaps whole frames as a temporary solution (cost per frame, black borders). Move distortion into Intrinsics/projection or undistort keypoints instead.
 classe intrinsics, refact, attribute responsabilities to it.
-Study and understand why a step of 7 yields so different result from step of 5. Where is the problem? How to measure it?
-add bundle adjusment
 add loopclosure when light is dark
-fix edge node adding
 regression test for feature detection
 add pyglue as feature matcher/detector
 tune matcher parameters
 add more feature types in simulator
 implement the feature detector based on optical flow and localized match (perhaps need to refact video processor for that.)
-add descriptor update
-
-# Done
-refaactor simulator to allow more videos (done)
-add logger

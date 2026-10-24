@@ -31,7 +31,7 @@ namespace algo
         };
 
         std::optional<InitialNodes> ComputeNodes(const Intrinsics &intrinsics,
-                                                 const std::vector<FramesObsevationMatches> &frames_observation);
+                                                 const FramesObsevationMatches &obs);
 
     private:
         GeometryInitializer &geometry_initializer_;

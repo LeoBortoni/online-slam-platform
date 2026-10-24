@@ -7,55 +7,48 @@
 
 namespace algo
 {
-    GraphSequencer::SequenceResult GraphSequencer::BuildGraphSequence(
-        std::span<const FramesObsevationMatches> observations,
-        SceneGraph *graph)
+    bool GraphSequencer::Extend(SceneGraph &graph, const FramesObsevationMatches &obs)
     {
-        for (std::span<const FramesObsevationMatches>::iterator it = observations.begin(); it != observations.end(); ++it)
+        FrameID id_1 = obs.frame1_id;
+        FrameID id_2 = obs.frame2_id;
+
+        const SceneNode &node_1 = graph.GetNode(id_1);
+
+        LOG(INFO) << fmt::format("Preparing sequence from Frame {} to Frame {}", id_1, id_2);
+
+        std::optional<NodeSequenceComputer::NextResult> node_2_result = node_sequence_computer_.Next(node_1, obs);
+
+        if (!node_2_result)
         {
-            const FramesObsevationMatches &obs = *it;
-            FrameID id_1 = obs.frame1_id;
-            FrameID id_2 = obs.frame2_id;
-
-            const SceneNode &node_1 = graph->GetNode(id_1);
-
-            LOG(INFO) << fmt::format("Preparing sequence from Frame {} to Frame {}", id_1, id_2);
-
-            std::optional<NodeSequenceComputer::NextResult> node_2_result = node_sequence_computer_.Next(node_1, obs);
-
-            if (!node_2_result)
-            {
-                LOG(INFO) << fmt::format("Tracking lost at Frame {}", id_2);
-                return SequenceResult{it, false};
-            }
-
-            NodeSequenceComputer::NextResult result = std::move(node_2_result.value());
-            SceneNode node2 = std::move(result.node2);
-
-            graph->AddNode(node2);
-
-            for (const FeatureObservation &node1_obs : result.node1_new_observations)
-            {
-                graph->AddObservation(id_1, node1_obs);
-            }
-
-            descriptor_updater_.UpdateNodeDescriptor(graph, graph->GetNode(node2.Id()));
-
-            std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(*graph, node2);
-            graph->AddCovisibilityEdges(node2.Id(), covisibility_edges);
-
-            if (local_refinement_enabled_)
-            {
-                graph_node_refiner_.RefineGraphNode(graph, graph->GetNode(node2.Id()));
-            }
-
-            LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
-            LOG(INFO) << fmt::format("Tracks Observed: {}", node2.GetObservations().size());
-            LOG(INFO) << fmt::format("Covisibility Edges: {}", covisibility_edges.size());
-
-            LogNodeReprojectionError(intrinsics_, node2, &track_services_);
+            LOG(INFO) << fmt::format("Tracking lost at Frame {}", id_2);
+            return false;
         }
 
-        return SequenceResult{observations.end(), true};
+        NodeSequenceComputer::NextResult result = std::move(node_2_result.value());
+        SceneNode node2 = std::move(result.node2);
+
+        graph.AddNode(node2);
+
+        for (const FeatureObservation &node1_obs : result.node1_new_observations)
+        {
+            graph.AddObservation(id_1, node1_obs);
+        }
+
+        descriptor_updater_.UpdateNodeDescriptor(&graph, graph.GetNode(node2.Id()));
+
+        std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(graph, node2);
+        graph.AddCovisibilityEdges(node2.Id(), covisibility_edges);
+
+        if (local_refinement_enabled_)
+        {
+            graph_node_refiner_.RefineGraphNode(&graph, graph.GetNode(node2.Id()));
+        }
+
+        LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
+        LOG(INFO) << fmt::format("Tracks Observed: {}, Covisibility Edges: {}", node2.GetObservations().size(), covisibility_edges.size());
+
+        LogNodeReprojectionError(intrinsics_, node2, &track_services_);
+
+        return true;
     }
 }

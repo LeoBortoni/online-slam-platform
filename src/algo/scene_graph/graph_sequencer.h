@@ -13,12 +13,6 @@ namespace algo
     class GraphSequencer
     {
     public:
-        struct SequenceResult
-        {
-            std::span<const FramesObsevationMatches>::iterator stopped_it;
-            bool completed;
-        };
-
         GraphSequencer(const Intrinsics &intrinsics,
                        NodeSequenceComputer &node_sequence_computer,
                        TrackServices &track_services,
@@ -32,7 +26,7 @@ namespace algo
               graph_node_refiner_(graph_node_refiner),
               local_refinement_enabled_(local_refinement_enabled) {}
 
-        SequenceResult BuildGraphSequence(std::span<const FramesObsevationMatches> matches, SceneGraph *graph);
+        bool Extend(SceneGraph &graph, const FramesObsevationMatches &obs);
 
     private:
         const Intrinsics intrinsics_;

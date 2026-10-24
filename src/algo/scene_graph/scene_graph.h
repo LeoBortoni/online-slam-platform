@@ -21,6 +21,7 @@ namespace algo
         const SceneNode &GetNode(FrameID id) const;
         std::span<const FrameID> GetObservingFrames(TrackID id) const;
         std::span<const SceneNode *const> GetAllNodes() const;
+        std::span<const Track *const> GetAllTracks() const;
 
     private:
         Atlas &atlas_;

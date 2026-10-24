@@ -51,6 +51,7 @@ namespace algo
         Eigen::Matrix3d K;
         size_t width;
         size_t height;
+        std::vector<double> distortion;
     };
 
     struct CameraPose
@@ -62,8 +63,13 @@ namespace algo
     struct FrameData
     {
         ImageFeatures frame_features;
-        cv::Mat frame;
         FrameID id;
+    };
+
+    struct ProcessedFrame
+    {
+        cv::Mat image;
+        std::optional<FrameData> frame_data;
     };
 
     struct FeatureMatch

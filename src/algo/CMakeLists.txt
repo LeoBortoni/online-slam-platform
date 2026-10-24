@@ -25,8 +25,6 @@ add_library(algo
     intrinsics_estimator.h
     metrics/reproj_error.cpp
     metrics/reproj_error.h
-    metrics/epipolar_error.h
-    metrics/epipolar_error.cpp
     odometry/geometry_initializer.h
     odometry/geometry_initializer.cpp
     odometry/triangulator.cpp
@@ -48,6 +46,8 @@ add_library(algo
     scene_graph/node_sequence_computer.cpp
     scene_graph/graph_sequencer.h
     scene_graph/graph_sequencer.cpp
+    scene_graph/scene_graph_builder.h
+    scene_graph/scene_graph_builder.cpp
     scene_graph/graph_descriptor_updater.h
     scene_graph/graph_descriptor_updater.cpp
     scene_graph/graph_node_refiner.h
@@ -62,10 +62,6 @@ add_library(algo
     services/track_services.h
     key_match_selector.cpp
     key_match_selector.h
-    video_processor.cpp
-    video_processor.h
-    video_reconstructor.cpp
-    video_reconstructor.h
     log_node_error.h
     frames_observation.h
     )
