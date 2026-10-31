@@ -36,7 +36,7 @@ namespace algo
 
         Eigen::Matrix2Xd filtered_pts1 = pts1(Eigen::all, inlier_pts2d);
         Eigen::Matrix2Xd filtered_pts2 = pts2(Eigen::all, inlier_pts2d);
-        CameraPose origin{.R = Eigen::Matrix3d::Identity(), .T = Eigen::Vector3d::Zero()};
+        CameraPose origin(Eigen::Vector3d::Zero(), Eigen::Matrix3d::Identity());
 
         std::optional<Eigen::Matrix3Xd> pts3d_res = triangulator_.GetPts3D(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2);
 

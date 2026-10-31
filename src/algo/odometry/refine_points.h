@@ -7,6 +7,7 @@
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
+#include "algo/camera_pose.h"
 #include "algo/core.h"
 
 namespace algo
@@ -14,9 +15,9 @@ namespace algo
     struct PoseVariable
     {
         PoseVariable(const CameraPose &camera_pose, bool refine)
-            : rotation(camera_pose.R), translation(camera_pose.T), refine(refine) {}
+            : rotation(camera_pose.Rwc()), translation(camera_pose.Twc()), refine(refine) {}
 
-        CameraPose Pose() const { return CameraPose{rotation.toRotationMatrix(), translation}; }
+        CameraPose Pose() const { return CameraPose(translation, rotation.toRotationMatrix()); }
 
         Eigen::Quaterniond rotation;
         Eigen::Vector3d translation;

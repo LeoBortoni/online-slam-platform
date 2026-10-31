@@ -11,6 +11,7 @@ find_package(Ceres CONFIG REQUIRED)
 add_library(algo
     atlas.h
     atlas.cpp
+    camera_pose.h
     contracts/i_features_detector.h
     contracts/i_frame_processor.h
     converters.h
@@ -84,6 +85,7 @@ target_link_libraries(
 )
 
 add_executable(algo_tests
+               camera_pose_test.cpp
                metrics/reproj_error_test.cpp)
 
 target_link_libraries(

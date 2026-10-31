@@ -31,7 +31,7 @@ namespace algo
 
         LOG(INFO) << fmt::format("First node with 3D pts: {}", initial_geometry->pts_3d.cols());
 
-        CameraPose origin{.R = Eigen::Matrix3d::Identity(), .T = Eigen::Vector3d::Zero()};
+        CameraPose origin(Eigen::Vector3d::Zero(), Eigen::Matrix3d::Identity());
         SceneNode node1(curr, origin);
         SceneNode node2(next, std::move(initial_geometry->relative_pose));
 

@@ -13,7 +13,7 @@ namespace model
 
         for (const algo::SceneNode *const node : graph.GetAllNodes())
         {
-            snapshot.poses[node->Id()] = node->camera_pose;
+            snapshot.poses.insert_or_assign(node->Id(), node->camera_pose);
 
             for (const algo::FeatureObservation &observation : node->GetObservations())
             {

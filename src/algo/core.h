@@ -54,12 +54,6 @@ namespace algo
         std::vector<double> distortion;
     };
 
-    struct CameraPose
-    {
-        Eigen::Matrix3d R;
-        Eigen::Vector3d T;
-    };
-
     struct FrameData
     {
         ImageFeatures frame_features;

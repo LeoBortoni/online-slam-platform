@@ -44,9 +44,11 @@ namespace algo
             return std::nullopt;
         }
 
-        CameraPose camera_pose;
-        cv::cv2eigen(R_cv, camera_pose.R);
-        cv::cv2eigen(t_cv, camera_pose.T);
+        Eigen::Matrix3d R;
+        Eigen::Vector3d T;
+        cv::cv2eigen(R_cv, R);
+        cv::cv2eigen(t_cv, T);
+        CameraPose camera_pose(T, R);
 
         std::vector<size_t> inliers_vec;
         inliers_vec.reserve(inlier_mask.rows);

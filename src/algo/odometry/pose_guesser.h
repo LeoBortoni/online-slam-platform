@@ -5,6 +5,7 @@
 
 #include <Eigen/Core>
 
+#include "algo/camera_pose.h"
 #include "algo/core.h"
 
 namespace algo

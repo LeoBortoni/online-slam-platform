@@ -96,7 +96,7 @@ namespace algo
             return std::nullopt;
         }
 
-        CameraPose new_pose{pnp_result->R, pnp_result->T};
+        CameraPose new_pose(pnp_result->T, pnp_result->R);
 
         return CameraPoseResult{std::move(new_pose), std::move(pnp_result->inliers)};
     }

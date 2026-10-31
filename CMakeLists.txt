@@ -10,4 +10,5 @@ add_definitions(-DNOMINMAX)
 add_compile_definitions(PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}")
 
 include_directories(src)
+enable_testing()
 add_subdirectory(src)

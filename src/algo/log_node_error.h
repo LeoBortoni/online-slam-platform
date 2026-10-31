@@ -21,8 +21,8 @@ namespace algo
         }
 
         Eigen::Matrix<double, 3, 4> extrinsics;
-        extrinsics.block<3, 3>(0, 0) = node.camera_pose.R;
-        extrinsics.col(3) = node.camera_pose.T;
+        extrinsics.block<3, 3>(0, 0) = node.camera_pose.Rwc();
+        extrinsics.col(3) = node.camera_pose.Twc();
         Eigen::Matrix<double, 3, 4> P = intrinsics.K * extrinsics;
 
         Eigen::Matrix2Xd pts_2d(2, num_obs);

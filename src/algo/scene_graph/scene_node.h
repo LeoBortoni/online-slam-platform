@@ -4,6 +4,7 @@
 #include <map>
 #include <span>
 
+#include "algo/camera_pose.h"
 #include "algo/core.h"
 
 namespace algo

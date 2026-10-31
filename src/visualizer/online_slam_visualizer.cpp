@@ -22,11 +22,6 @@ namespace visualizer
             return {static_cast<float>(point.x()), static_cast<float>(point.y()), static_cast<float>(point.z())};
         }
 
-        Eigen::Vector3d CameraCenter(const algo::CameraPose &pose)
-        {
-            return -pose.R.transpose() * pose.T;
-        }
-
         struct MapPoint
         {
             Eigen::Vector3d position;
@@ -175,7 +170,7 @@ namespace visualizer
 
         for (const auto &[node_id, pose] : graph.poses)
         {
-            const Eigen::Vector3d center = CameraCenter(pose);
+            const Eigen::Vector3d center = pose.CentreInWorld();
             camera_centers.push_back(ToPosition(center));
             trajectory_box.extend(center);
         }
@@ -200,13 +195,13 @@ namespace visualizer
                            .with_radii(rerun::Radius::ui_points(5.0f))
                            .with_colors(rerun::Color(0, 170, 255)));
 
-        const Eigen::Vector3d center = CameraCenter(newest_pose);
+        const Eigen::Vector3d center = newest_pose.CentreInWorld();
         recording_.log("world/camera",
                        rerun::Transform3D()
                            .with_translation(std::array<float, 3>{static_cast<float>(center.x()),
                                                                   static_cast<float>(center.y()),
                                                                   static_cast<float>(center.z())})
-                           .with_mat3x3(ColumnMajor(newest_pose.R.transpose())));
+                           .with_mat3x3(ColumnMajor(newest_pose.Rwc().transpose())));
 
         constexpr double kFrustumShareOfTrajectory = 0.1;
         recording_.log("world/camera",
