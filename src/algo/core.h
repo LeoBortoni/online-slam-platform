@@ -3,14 +3,20 @@
 #include <vector>
 #include <optional>
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <cassert>
 
 #include <opencv2/opencv.hpp>
 #include <Eigen/Core>
 
+#include "algo/camera_pose.h"
+
 namespace algo
 {
+    template <typename Key, typename Value>
+    using Map = std::unordered_map<Key, Value>;
+
     struct FeaturePoint
     {
         double x;
@@ -30,9 +36,50 @@ namespace algo
     {
         using Description = Eigen::RowVector<uint8_t, Eigen::Dynamic>;
         Description description;
+
+        bool operator==(const Descriptor &other) const
+        {
+            return description.size() == other.description.size() && description == other.description;
+        }
     };
 
     using Descriptors = std::vector<Descriptor>;
+
+    struct Observation
+    {
+        FrameID id;
+        Eigen::Vector2d pt2d;
+        Descriptor descriptor;
+
+        bool operator==(const Observation &) const = default;
+    };
+
+    struct Node
+    {
+        FrameID id;
+        CameraPose pose;
+        std::map<TrackID, Observation> observations;
+
+        bool operator==(const Node &) const = default;
+    };
+
+    struct Track
+    {
+        TrackID id;
+        Eigen::Vector3d pt3d;
+        std::vector<FrameID> observers;
+
+        bool operator==(const Track &) const = default;
+    };
+
+    using Nodes = Map<FrameID, Node>;
+    using Tracks = Map<TrackID, Track>;
+
+    struct NovelTrack
+    {
+        Eigen::Vector3d pt3d;
+        std::vector<Observation> observations;
+    };
 
     struct ImageFeatures
     {
@@ -78,12 +125,5 @@ namespace algo
         FrameID frame1;
         FrameID frame2;
         std::vector<FeatureMatch> features_match;
-    };
-
-    struct Track
-    {
-        TrackID id;
-        Eigen::Vector3d pt3d;
-        Descriptor representative_descriptor;
     };
 }

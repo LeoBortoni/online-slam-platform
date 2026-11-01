@@ -1,9 +1,9 @@
 #pragma once
 
-#include "algo/scene_graph/scene_graph.h"
+#include "algo/scene_graph/world.h"
 #include "model/graph_snapshot.h"
 
 namespace model
 {
-    GraphSnapshot TakeGraphSnapshot(const algo::SceneGraph &graph);
+    GraphSnapshot TakeGraphSnapshot(const algo::World &world);
 }

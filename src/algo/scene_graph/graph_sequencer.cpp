@@ -7,16 +7,17 @@
 
 namespace algo
 {
-    bool GraphSequencer::Extend(SceneGraph &graph, const FramesObsevationMatches &obs)
+    bool GraphSequencer::Extend(World &world, const FramesObsevationMatches &obs)
     {
         FrameID id_1 = obs.frame1_id;
         FrameID id_2 = obs.frame2_id;
 
-        const SceneNode &node_1 = graph.GetNode(id_1);
-
         LOG(INFO) << fmt::format("Preparing sequence from Frame {} to Frame {}", id_1, id_2);
 
-        std::optional<NodeSequenceComputer::NextResult> node_2_result = node_sequence_computer_.Next(node_1, obs);
+        const Node node_1 = world.GetNode(id_1);
+        const Tracks node_1_tracks = world.GetTracksForNodes({id_1});
+
+        std::optional<NodeSequenceComputer::NextResult> node_2_result = node_sequence_computer_.Next(node_1, node_1_tracks, obs);
 
         if (!node_2_result)
         {
@@ -24,30 +25,24 @@ namespace algo
             return false;
         }
 
-        NodeSequenceComputer::NextResult result = std::move(node_2_result.value());
-        SceneNode node2 = std::move(result.node2);
+        world.AddNode(node_2_result->node2);
 
-        graph.AddNode(node2);
-
-        for (const FeatureObservation &node1_obs : result.node1_new_observations)
+        for (NovelTrack &novel_track : node_2_result->novel_tracks)
         {
-            graph.AddObservation(id_1, node1_obs);
+            world.RegisterTrack(novel_track.pt3d, std::move(novel_track.observations));
         }
-
-        descriptor_updater_.UpdateNodeDescriptor(&graph, graph.GetNode(node2.Id()));
-
-        std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(graph, node2);
-        graph.AddCovisibilityEdges(node2.Id(), covisibility_edges);
 
         if (local_refinement_enabled_)
         {
-            graph_node_refiner_.RefineGraphNode(&graph, graph.GetNode(node2.Id()));
+            graph_node_refiner_.RefineGraphNode(world, id_2);
         }
 
-        LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
-        LOG(INFO) << fmt::format("Tracks Observed: {}, Covisibility Edges: {}", node2.GetObservations().size(), covisibility_edges.size());
+        const Node node_2 = world.GetNode(id_2);
 
-        LogNodeReprojectionError(intrinsics_, node2, &track_services_);
+        LOG(INFO) << fmt::format("--- Frame {} ---", id_2);
+        LOG(INFO) << fmt::format("Tracks Observed: {}", node_2.observations.size());
+
+        LogNodeReprojectionError(intrinsics_, node_2, world.GetTracksForNodes({id_2}));
 
         return true;
     }

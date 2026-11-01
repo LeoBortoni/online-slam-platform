@@ -32,22 +32,22 @@ namespace algo
         LOG(INFO) << fmt::format("First node with 3D pts: {}", initial_geometry->pts_3d.cols());
 
         CameraPose origin(Eigen::Vector3d::Zero(), Eigen::Matrix3d::Identity());
-        SceneNode node1(curr, origin);
-        SceneNode node2(next, std::move(initial_geometry->relative_pose));
+        Node node1{.id = curr, .pose = origin, .observations = {}};
+        Node node2{.id = next, .pose = std::move(initial_geometry->relative_pose), .observations = {}};
 
         const std::vector<size_t> &match_idxs = initial_geometry->inliers_img_features;
-        FrameDescriptors frame2_descriptors = feature_services_.DescriptorsOf(next);
+        std::vector<NovelTrack> tracks;
+        tracks.reserve(match_idxs.size());
 
         for (auto i = size_t{0}; i < match_idxs.size(); ++i)
         {
             FeatureCorrespondence match = obs.MatchAt(match_idxs[i]);
-            TrackServices::Observations novel_obs = track_services_.RegisterCorrespondence(
-                match, initial_geometry->pts_3d.col(i), frame2_descriptors.At(match.feature_idx_2));
-
-            node1.AddObservation(novel_obs.node1_obs);
-            node2.AddObservation(novel_obs.node2_obs);
+            tracks.push_back(NovelTrack{
+                .pt3d = initial_geometry->pts_3d.col(i),
+                .observations = {Observation{.id = match.frame1_id, .pt2d = match.pt2d_1, .descriptor = match.descriptor_1},
+                                 Observation{.id = match.frame2_id, .pt2d = match.pt2d_2, .descriptor = match.descriptor_2}}});
         }
 
-        return InitialNodes{std::move(node1), std::move(node2)};
+        return InitialNodes{std::move(node1), std::move(node2), std::move(tracks)};
     }
 }

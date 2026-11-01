@@ -17,10 +17,10 @@ namespace algo
     {
         FrameID frame1_id;
         FrameID frame2_id;
-        FeatureIdx feature_idx_1;
-        FeatureIdx feature_idx_2;
         Eigen::Vector2d pt2d_1;
         Eigen::Vector2d pt2d_2;
+        Descriptor descriptor_1;
+        Descriptor descriptor_2;
     };
 
     struct FramesObsevationMatches
@@ -29,24 +29,24 @@ namespace algo
         FrameID frame2_id;
         Eigen::Matrix2Xd pts2d_1;
         Eigen::Matrix2Xd pts2d_2;
-        std::vector<FeatureIdx> feature_idx_1;
-        std::vector<FeatureIdx> feature_idx_2;
+        Descriptors descriptors_1;
+        Descriptors descriptors_2;
 
         size_t MatchCount() const { return static_cast<size_t>(pts2d_1.cols()); }
 
         FeatureCorrespondence MatchAt(size_t index) const
         {
             assert(index < MatchCount());
-            assert(index < feature_idx_1.size());
-            assert(index < feature_idx_2.size());
+            assert(index < descriptors_1.size());
+            assert(index < descriptors_2.size());
 
             return FeatureCorrespondence{
                 .frame1_id = frame1_id,
                 .frame2_id = frame2_id,
-                .feature_idx_1 = feature_idx_1[index],
-                .feature_idx_2 = feature_idx_2[index],
                 .pt2d_1 = pts2d_1.col(index),
-                .pt2d_2 = pts2d_2.col(index)};
+                .pt2d_2 = pts2d_2.col(index),
+                .descriptor_1 = descriptors_1[index],
+                .descriptor_2 = descriptors_2[index]};
         }
     };
 
@@ -58,8 +58,8 @@ namespace algo
 
         Eigen::Matrix2Xd pts1(2, num_matches);
         Eigen::Matrix2Xd pts2(2, num_matches);
-        std::vector<FeatureIdx> feature_idx_1(num_matches);
-        std::vector<FeatureIdx> feature_idx_2(num_matches);
+        Descriptors descriptors_1(num_matches);
+        Descriptors descriptors_2(num_matches);
 
         for (size_t j = 0; j < num_matches; ++j)
         {
@@ -76,8 +76,8 @@ namespace algo
             pts2(0, j) = pt2.x;
             pts2(1, j) = pt2.y;
 
-            feature_idx_1[j] = idx1;
-            feature_idx_2[j] = idx2;
+            descriptors_1[j] = features_1.DescriptorAt(idx1);
+            descriptors_2[j] = features_2.DescriptorAt(idx2);
         }
 
         FramesObsevationMatches obs;
@@ -85,8 +85,8 @@ namespace algo
         obs.frame2_id = match.frame2;
         obs.pts2d_1 = std::move(pts1);
         obs.pts2d_2 = std::move(pts2);
-        obs.feature_idx_1 = std::move(feature_idx_1);
-        obs.feature_idx_2 = std::move(feature_idx_2);
+        obs.descriptors_1 = std::move(descriptors_1);
+        obs.descriptors_2 = std::move(descriptors_2);
 
         return obs;
     }

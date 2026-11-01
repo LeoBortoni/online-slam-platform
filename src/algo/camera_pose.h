@@ -15,6 +15,8 @@ namespace algo
         Eigen::Vector3d Twc() const { return Twc_; }
         Eigen::Matrix3d Rwc() const { return Rwc_; }
 
+        bool operator==(const CameraPose &) const = default;
+
     private:
         // Rotation matrix from world to camera reference.
         Eigen::Matrix3d Rwc_;

@@ -14,15 +14,11 @@ namespace model
     OnlineSlamModel::OnlineSlamModel(services::IFrameProvider &frame_provider,
                                      algo::IFrameProcessor &frame_processor,
                                      algo::KeyMatchSelector &key_match_selector,
-                                     algo::FeatureServices &feature_services,
-                                     algo::SceneGraphBuilder &scene_graph_builder,
-                                     algo::SceneGraphFactory &graph_factory)
+                                     algo::SceneGraphBuilder &scene_graph_builder)
         : frame_provider_(frame_provider),
           frame_processor_(frame_processor),
           key_match_selector_(key_match_selector),
-          feature_services_(feature_services),
-          scene_graph_builder_(scene_graph_builder),
-          graph_factory_(graph_factory)
+          scene_graph_builder_(scene_graph_builder)
     {
     }
 
@@ -33,7 +29,6 @@ namespace model
 
     void OnlineSlamModel::Run()
     {
-        graph_ = graph_factory_.Create();
         GraphSnapshot graph_snapshot;
 
         while (std::optional<services::Frame> frame = frame_provider_.Next())
@@ -42,7 +37,7 @@ namespace model
 
             if (state_ == SlamState::kRunning && processed.frame_data && Track(*processed.frame_data))
             {
-                graph_snapshot = TakeGraphSnapshot(*graph_);
+                graph_snapshot = TakeGraphSnapshot(world_);
             }
 
             snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},
@@ -50,17 +45,17 @@ namespace model
                                             .graph = graph_snapshot});
         }
 
-        LOG(INFO) << fmt::format("Online SLAM finished with {} nodes", graph_->GetAllNodes().size());
+        LOG(INFO) << fmt::format("Online SLAM finished with {} nodes", world_.AllNodes().size());
     }
 
     bool OnlineSlamModel::Track(const algo::FrameData &frame_data)
     {
-        const bool initializing = graph_->GetAllNodes().empty();
+        const bool initializing = world_.Empty();
         std::optional<algo::FrameMatch> keyframe = key_match_selector_.Append(frame_data);
 
-        if (keyframe || initializing)
+        if (!reference_features_)
         {
-            feature_services_.Add(frame_data.id, frame_data.frame_features);
+            reference_features_ = frame_data.frame_features;
         }
 
         if (!keyframe)
@@ -68,11 +63,11 @@ namespace model
             return false;
         }
 
-        const algo::ImageFeatures reference_features = feature_services_.GetImageFeatures(keyframe->frame1).value();
         const algo::FramesObsevationMatches match =
-            algo::ToFramesObservationMatches(*keyframe, reference_features, frame_data.frame_features);
+            algo::ToFramesObservationMatches(*keyframe, *reference_features_, frame_data.frame_features);
+        reference_features_ = frame_data.frame_features;
 
-        if (scene_graph_builder_.Add(*graph_, match))
+        if (scene_graph_builder_.Add(world_, match))
         {
             return true;
         }

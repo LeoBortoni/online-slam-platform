@@ -1,7 +1,7 @@
 #include "algo/scene_graph/scene_graph_builder.h"
 
 #include <optional>
-#include <vector>
+#include <utility>
 
 namespace algo
 {
@@ -14,11 +14,11 @@ namespace algo
     {
     }
 
-    bool SceneGraphBuilder::Add(SceneGraph &graph, const FramesObsevationMatches &match)
+    bool SceneGraphBuilder::Add(World &world, const FramesObsevationMatches &match)
     {
-        if (!graph.GetAllNodes().empty())
+        if (!world.Empty())
         {
-            return graph_sequencer_.Extend(graph, match);
+            return graph_sequencer_.Extend(world, match);
         }
 
         std::optional<FirstNodeComputer::InitialNodes> initial_nodes = first_node_computer_.ComputeNodes(intrinsics_, match);
@@ -28,11 +28,13 @@ namespace algo
             return false;
         }
 
-        graph.AddNode(initial_nodes->node1);
-        graph.AddNode(initial_nodes->node2);
+        world.AddNode(initial_nodes->node1);
+        world.AddNode(initial_nodes->node2);
 
-        std::vector<CovisibilityEdge> covisibility_edges = ComputeEdges(graph, initial_nodes->node2);
-        graph.AddCovisibilityEdges(initial_nodes->node2.Id(), covisibility_edges);
+        for (NovelTrack &track : initial_nodes->tracks)
+        {
+            world.RegisterTrack(track.pt3d, std::move(track.observations));
+        }
 
         return true;
     }

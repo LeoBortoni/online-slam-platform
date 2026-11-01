@@ -9,8 +9,6 @@ find_package(nlohmann_json REQUIRED)
 find_package(Ceres CONFIG REQUIRED)
 
 add_library(algo
-    atlas.h
-    atlas.cpp
     camera_pose.h
     contracts/i_features_detector.h
     contracts/i_frame_processor.h
@@ -38,9 +36,8 @@ add_library(algo
     odometry/refine_points.h
     odometry/refine_points.cpp
     points_from_matches.h
-    scene_graph/scene_graph.h
-    scene_graph/scene_graph.cpp
-    scene_graph/scene_node.h
+    scene_graph/world.h
+    scene_graph/world.cpp
     scene_graph/first_node_computer.h
     scene_graph/first_node_computer.cpp
     scene_graph/node_sequence_computer.h
@@ -49,18 +46,8 @@ add_library(algo
     scene_graph/graph_sequencer.cpp
     scene_graph/scene_graph_builder.h
     scene_graph/scene_graph_builder.cpp
-    scene_graph/graph_descriptor_updater.h
-    scene_graph/graph_descriptor_updater.cpp
     scene_graph/graph_node_refiner.h
     scene_graph/graph_node_refiner.cpp
-    repositories/frame_features_repository.cpp
-    repositories/frame_features_repository.h
-    repositories/track_repository.cpp
-    repositories/track_repository.h
-    services/feature_services.cpp
-    services/feature_services.h
-    services/track_services.cpp
-    services/track_services.h
     key_match_selector.cpp
     key_match_selector.h
     log_node_error.h
@@ -86,7 +73,8 @@ target_link_libraries(
 
 add_executable(algo_tests
                camera_pose_test.cpp
-               metrics/reproj_error_test.cpp)
+               metrics/reproj_error_test.cpp
+               scene_graph/world_test.cpp)
 
 target_link_libraries(
   algo_tests

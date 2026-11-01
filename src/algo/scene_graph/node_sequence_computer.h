@@ -4,12 +4,8 @@
 #include <vector>
 
 #include "algo/core.h"
-#include "algo/scene_graph/scene_graph.h"
-#include "algo/scene_graph/scene_node.h"
 #include "algo/odometry/geometry_initializer.h"
 #include "algo/odometry/pnp.h"
-#include "algo/services/feature_services.h"
-#include "algo/services/track_services.h"
 
 namespace algo
 {
@@ -19,17 +15,16 @@ namespace algo
         NodeSequenceComputer(const Intrinsics &intrinsics,
                              PnPSolver &pnp_solver,
                              Triangulator &triangulator,
-                             ConsistenceTriangulationFilter &triangulation_filter,
-                             TrackServices &track_services,
-                             const FeatureServices &feature_services);
+                             ConsistenceTriangulationFilter &triangulation_filter);
 
         struct NextResult
         {
-            SceneNode node2;
-            std::vector<FeatureObservation> node1_new_observations;
+            Node node2;
+            std::vector<NovelTrack> novel_tracks;
         };
 
-        std::optional<NextResult> Next(const SceneNode &node1,
+        std::optional<NextResult> Next(const Node &node1,
+                                       const Tracks &node1_tracks,
                                        const FramesObsevationMatches &obs);
 
     private:
@@ -60,7 +55,5 @@ namespace algo
         PnPSolver &pnp_solver_;
         Triangulator &triangulator_;
         ConsistenceTriangulationFilter &triangulation_filter_;
-        TrackServices &track_services_;
-        const FeatureServices &feature_services_;
     };
 }
