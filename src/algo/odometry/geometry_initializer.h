@@ -20,18 +20,12 @@ namespace algo
             std::vector<size_t> inliers_img_features;
         };
 
-        GeometryInitializer(PoseGuesser &pose_guesser,
-                            Triangulator &triangulator,
-                            ConsistenceTriangulationFilter &triangulation_filter) : pose_guesser_(pose_guesser),
-                                                                                    triangulator_(triangulator),
-                                                                                    triangulation_filter_(triangulation_filter) {};
+        explicit GeometryInitializer(PoseGuesser &pose_guesser) : pose_guesser_(pose_guesser) {};
 
         std::optional<Result> EstimateRelativeGeometry(const Intrinsics &intrinsics,
                                                        const FramesObsevationMatches &frames_observation);
 
     private:
         PoseGuesser &pose_guesser_;
-        Triangulator &triangulator_;
-        ConsistenceTriangulationFilter &triangulation_filter_;
     };
 }

@@ -13,9 +13,7 @@ namespace algo
     {
     public:
         NodeSequenceComputer(const Intrinsics &intrinsics,
-                             PnPSolver &pnp_solver,
-                             Triangulator &triangulator,
-                             ConsistenceTriangulationFilter &triangulation_filter);
+                             PnPSolver &pnp_solver);
 
         struct NextResult
         {
@@ -38,22 +36,8 @@ namespace algo
             const Eigen::Matrix2Xd &known_pts2d,
             const Eigen::Matrix3Xd &known_pts3d) const;
 
-        struct TriangulationResult
-        {
-            std::vector<size_t> inlier_indices;
-            Eigen::Matrix3Xd novel_pts3d;
-        };
-
-        TriangulationResult TriangulateNovelFeatures(
-            const CameraPose &pose_node1,
-            const CameraPose &pose_node2,
-            const Eigen::Matrix2Xd &unknown_pts1,
-            const Eigen::Matrix2Xd &unknown_pts2) const;
-
     private:
         const Intrinsics intrinsics_;
         PnPSolver &pnp_solver_;
-        Triangulator &triangulator_;
-        ConsistenceTriangulationFilter &triangulation_filter_;
     };
 }

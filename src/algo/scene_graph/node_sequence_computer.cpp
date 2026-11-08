@@ -6,6 +6,8 @@
 #include <glog/logging.h>
 #include <utility>
 
+#include "algo/odometry/triangulator.h"
+
 namespace algo
 {
     namespace
@@ -62,13 +64,9 @@ namespace algo
     }
 
     NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
-                                               PnPSolver &pnp_solver,
-                                               Triangulator &triangulator,
-                                               ConsistenceTriangulationFilter &triangulation_filter)
+                                               PnPSolver &pnp_solver)
         : intrinsics_(intrinsics),
-          pnp_solver_(pnp_solver),
-          triangulator_(triangulator),
-          triangulation_filter_(triangulation_filter)
+          pnp_solver_(pnp_solver)
     {
     }
 
@@ -91,35 +89,6 @@ namespace algo
         CameraPose new_pose(pnp_result->T, pnp_result->R);
 
         return CameraPoseResult{std::move(new_pose), std::move(pnp_result->inliers)};
-    }
-
-    NodeSequenceComputer::TriangulationResult NodeSequenceComputer::TriangulateNovelFeatures(
-        const CameraPose &pose_node1,
-        const CameraPose &pose_node2,
-        const Eigen::Matrix2Xd &unknown_pts1,
-        const Eigen::Matrix2Xd &unknown_pts2) const
-    {
-        if (unknown_pts1.cols() == 0)
-        {
-            return TriangulationResult{std::vector<size_t>(), Eigen::Matrix3Xd(3, 0)};
-        }
-
-        std::optional<Eigen::Matrix3Xd> novel_pts3d = triangulator_.GetPts3D(
-            intrinsics_, pose_node1, pose_node2, unknown_pts1, unknown_pts2);
-
-        if (!novel_pts3d)
-        {
-            return TriangulationResult{std::vector<size_t>(), Eigen::Matrix3Xd(3, 0)};
-        }
-
-        std::vector<size_t> triangulation_inliers = triangulation_filter_.GetFilter(
-            intrinsics_, pose_node1, pose_node2, unknown_pts1, unknown_pts2, novel_pts3d.value());
-
-        Eigen::Matrix3Xd filtered_novel_pts = novel_pts3d.value()(Eigen::all, triangulation_inliers);
-
-        return TriangulationResult{
-            std::move(triangulation_inliers),
-            std::move(filtered_novel_pts)};
     }
 
     std::optional<NodeSequenceComputer::NextResult> NodeSequenceComputer::Next(
@@ -165,18 +134,17 @@ namespace algo
         Eigen::Matrix2Xd unknown_pts1 = obs.pts2d_1(Eigen::all, parsed_matches.unknown_match_idxs);
         Eigen::Matrix2Xd unknown_pts2 = obs.pts2d_2(Eigen::all, parsed_matches.unknown_match_idxs);
 
-        const TriangulationResult triangulation_result = TriangulateNovelFeatures(
-            node1.pose, node2.pose, unknown_pts1, unknown_pts2);
+        const Triangulation triangulation = TriangulatePts(
+            intrinsics_, node1.pose, node2.pose, unknown_pts1, unknown_pts2);
 
-        const Eigen::Matrix3Xd &novel_pts3d = triangulation_result.novel_pts3d;
-        LOG(INFO) << fmt::format("Triangulated Novel pts: {}", novel_pts3d.cols());
+        LOG(INFO) << fmt::format("Triangulated Novel pts: {}", triangulation.inliners.size());
 
         std::vector<NovelTrack> novel_tracks;
 
-        if (novel_pts3d.cols() > 0)
+        if (triangulation.pts3d.cols() > 0)
         {
             std::vector<size_t> novel_match_idxs = ResolveNovelMatchIdxs(
-                triangulation_result.inlier_indices, parsed_matches.unknown_match_idxs);
+                triangulation.inliners, parsed_matches.unknown_match_idxs);
 
             novel_tracks.reserve(novel_match_idxs.size());
 
@@ -184,7 +152,7 @@ namespace algo
             {
                 FeatureCorrespondence match = obs.MatchAt(novel_match_idxs[i]);
                 novel_tracks.push_back(NovelTrack{
-                    .pt3d = novel_pts3d.col(i),
+                    .pt3d = triangulation.pts3d.col(i),
                     .observations = {Observation{.id = match.frame1_id, .pt2d = match.pt2d_1, .descriptor = match.descriptor_1},
                                      Observation{.id = match.frame2_id, .pt2d = match.pt2d_2, .descriptor = match.descriptor_2}}});
             }

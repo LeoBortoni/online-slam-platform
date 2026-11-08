@@ -17,7 +17,6 @@
 #include "algo/odometry/geometry_initializer.h"
 #include "algo/odometry/pnp.h"
 #include "algo/odometry/pose_guesser.h"
-#include "algo/odometry/triangulator.h"
 #include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
 #include "algo/scene_graph/graph_sequencer.h"
@@ -58,13 +57,11 @@ int main(int argc, char *argv[])
         options.max_track_loss);
 
     algo::PoseGuesser pose_guesser;
-    algo::Triangulator triangulator;
-    algo::ConsistenceTriangulationFilter triangulation_filter;
-    algo::GeometryInitializer geometry_initializer(pose_guesser, triangulator, triangulation_filter);
+    algo::GeometryInitializer geometry_initializer(pose_guesser);
     algo::FirstNodeComputer first_node_computer(geometry_initializer);
 
     algo::PnPSolver pnp_solver;
-    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver, triangulator, triangulation_filter);
+    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver);
     algo::GraphNodeRefiner graph_node_refiner(intrinsics);
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, graph_node_refiner, options.refine_enabled);
 
