@@ -24,8 +24,8 @@ add_library(algo
     intrinsics_estimator.h
     metrics/reproj_error.cpp
     metrics/reproj_error.h
-    odometry/geometry_initializer.h
-    odometry/geometry_initializer.cpp
+    odometry/two_view_reconstruction.h
+    odometry/two_view_reconstruction.cpp
     odometry/triangulator.cpp
     odometry/pose_guesser.cpp
     odometry/pose_guesser.h
@@ -35,7 +35,6 @@ add_library(algo
     odometry/keyframe_selector.cpp
     odometry/refine_points.h
     odometry/refine_points.cpp
-    points_from_matches.h
     scene_graph/world.h
     scene_graph/world.cpp
     scene_graph/first_node_computer.h

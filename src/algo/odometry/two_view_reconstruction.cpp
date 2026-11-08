@@ -1,27 +1,29 @@
-#include "algo/odometry/geometry_initializer.h"
+#include "algo/odometry/two_view_reconstruction.h"
 
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include <glog/logging.h>
-#include <opencv2/core/eigen.hpp>
 #include <Eigen/Core>
 #include <fmt/format.h>
 
-#include "algo/core.h"
+#include "algo/odometry/pose_guesser.h"
+#include "algo/odometry/triangulator.h"
 
 namespace algo
 {
-    std::optional<GeometryInitializer::Result> GeometryInitializer::EstimateRelativeGeometry(const Intrinsics &intrinsics,
-                                                                                             const FramesObsevationMatches &frames_observation)
+    std::optional<TwoViewReconstruction> ReconstructTwoViews(const Intrinsics &intrinsics,
+                                                             const FramesObsevationMatches &matches)
     {
-        const Eigen::Matrix2Xd &pts1 = frames_observation.pts2d_1;
-        const Eigen::Matrix2Xd &pts2 = frames_observation.pts2d_2;
-        FrameID id1 = frames_observation.frame1_id;
-        FrameID id2 = frames_observation.frame2_id;
+        const Eigen::Matrix2Xd &pts1 = matches.pts2d_1;
+        const Eigen::Matrix2Xd &pts2 = matches.pts2d_2;
+        FrameID id1 = matches.frame1_id;
+        FrameID id2 = matches.frame2_id;
 
         LOG(INFO) << fmt::format("Pts to guess pose: {}", pts1.cols());
 
-        auto guess_result = pose_guesser_.GuessRelativePose(intrinsics, pts1, pts2);
+        std::optional<RelativePoseGuess> guess_result = GuessRelativePose(intrinsics, pts1, pts2);
 
         if (!guess_result)
         {
@@ -56,9 +58,9 @@ namespace algo
             final_inliers.push_back(inlier_pts2d[local_idx]);
         }
 
-        return Result{
+        return TwoViewReconstruction{
             .relative_pose = std::move(relative_pose),
-            .pts_3d = std::move(triangulation.pts3d),
-            .inliers_img_features = std::move(final_inliers)};
+            .pts3d = std::move(triangulation.pts3d),
+            .inlier_matches = std::move(final_inliers)};
     }
 }

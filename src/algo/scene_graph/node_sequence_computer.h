@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "algo/core.h"
-#include "algo/odometry/geometry_initializer.h"
+#include "algo/frames_observation.h"
 #include "algo/odometry/pnp.h"
 
 namespace algo

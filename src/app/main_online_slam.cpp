@@ -14,9 +14,7 @@
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
 #include "algo/key_match_selector.h"
-#include "algo/odometry/geometry_initializer.h"
 #include "algo/odometry/pnp.h"
-#include "algo/odometry/pose_guesser.h"
 #include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
 #include "algo/scene_graph/graph_sequencer.h"
@@ -56,9 +54,7 @@ int main(int argc, char *argv[])
         algo::KeyFrameCriteria{.min_homography_error_px = options.min_homography_error_px},
         options.max_track_loss);
 
-    algo::PoseGuesser pose_guesser;
-    algo::GeometryInitializer geometry_initializer(pose_guesser);
-    algo::FirstNodeComputer first_node_computer(geometry_initializer);
+    algo::FirstNodeComputer first_node_computer;
 
     algo::PnPSolver pnp_solver;
     algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver);

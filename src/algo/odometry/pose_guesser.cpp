@@ -11,9 +11,9 @@
 
 namespace algo
 {
-    std::optional<PoseGuesser::Result> PoseGuesser::GuessRelativePose(const Intrinsics &intrinsics,
-                                                                      const Eigen::Matrix2Xd &pts1,
-                                                                      const Eigen::Matrix2Xd &pts2)
+    std::optional<RelativePoseGuess> GuessRelativePose(const Intrinsics &intrinsics,
+                                                       const Eigen::Matrix2Xd &pts1,
+                                                       const Eigen::Matrix2Xd &pts2)
     {
         if (pts1.cols() < 5)
         {
@@ -60,6 +60,6 @@ namespace algo
             }
         }
 
-        return Result{std::move(camera_pose), std::move(inliers_vec)};
+        return RelativePoseGuess{std::move(camera_pose), std::move(inliers_vec)};
     }
 }

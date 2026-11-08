@@ -10,20 +10,15 @@
 
 namespace algo
 {
-    class PoseGuesser
+    struct RelativePoseGuess
     {
-    public:
-        struct Result
-        {
-            CameraPose relative_pose;
-            std::vector<size_t> inliners_pts2d;
-        };
-
-        PoseGuesser() = default;
-        // The resulting pose is the rotation matrix from one to the other, and a
-        // unitary translation vector. Therefore, this vector is just the direction.
-        std::optional<Result> GuessRelativePose(const Intrinsics &intrinsics,
-                                                const Eigen::Matrix2Xd &pts1,
-                                                const Eigen::Matrix2Xd &pts2);
+        CameraPose relative_pose;
+        std::vector<size_t> inliners_pts2d;
     };
+
+    // The resulting pose is the rotation matrix from one to the other, and a
+    // unitary translation vector. Therefore, this vector is just the direction.
+    std::optional<RelativePoseGuess> GuessRelativePose(const Intrinsics &intrinsics,
+                                                       const Eigen::Matrix2Xd &pts1,
+                                                       const Eigen::Matrix2Xd &pts2);
 }

@@ -1,0 +1,20 @@
+#pragma once
+
+#include <optional>
+#include <vector>
+
+#include "algo/core.h"
+#include "algo/frames_observation.h"
+
+namespace algo
+{
+    struct TwoViewReconstruction
+    {
+        CameraPose relative_pose;
+        Eigen::Matrix3Xd pts3d;
+        std::vector<size_t> inlier_matches;
+    };
+
+    std::optional<TwoViewReconstruction> ReconstructTwoViews(const Intrinsics &intrinsics,
+                                                             const FramesObsevationMatches &matches);
+}

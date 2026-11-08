@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "algo/core.h"
-#include "algo/odometry/geometry_initializer.h"
 #include "algo/scene_graph/world.h"
 #include "algo/frames_observation.h"
 
@@ -13,10 +12,8 @@ namespace algo
     class FirstNodeComputer
     {
     public:
-        FirstNodeComputer(GeometryInitializer &geometry_initializer,
-                          size_t min_number_3dpts = 9)
-            : geometry_initializer_(geometry_initializer),
-              min_number_3dpts_(min_number_3dpts) {}
+        explicit FirstNodeComputer(size_t min_number_3dpts = 9)
+            : min_number_3dpts_(min_number_3dpts) {}
 
         struct InitialNodes
         {
@@ -29,7 +26,6 @@ namespace algo
                                                  const FramesObsevationMatches &obs);
 
     private:
-        GeometryInitializer &geometry_initializer_;
         size_t min_number_3dpts_;
     };
 }
