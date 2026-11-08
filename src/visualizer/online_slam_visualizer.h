@@ -6,6 +6,7 @@
 #include <rerun.hpp>
 
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 #include "model/graph_snapshot.h"
 #include "model/slam_snapshot.h"
 #include "model/slam_state.h"

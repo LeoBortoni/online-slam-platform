@@ -43,16 +43,16 @@ namespace algo
     FrameProcessor::FrameProcessor(IFeaturesDetector &detector, const Intrinsics &intrinsics, bool debug)
         : detector_(detector), debug_(debug)
     {
-        if (intrinsics.distortion.empty())
+        if (intrinsics.Distortion().empty())
         {
             return;
         }
 
         cv::Mat camera_matrix;
-        cv::eigen2cv(intrinsics.K, camera_matrix);
-        const cv::Size image_size(static_cast<int>(intrinsics.width), static_cast<int>(intrinsics.height));
+        cv::eigen2cv(intrinsics.K(), camera_matrix);
+        const cv::Size image_size(static_cast<int>(intrinsics.Width()), static_cast<int>(intrinsics.Height()));
 
-        cv::initUndistortRectifyMap(camera_matrix, intrinsics.distortion, cv::Mat(), camera_matrix,
+        cv::initUndistortRectifyMap(camera_matrix, intrinsics.Distortion(), cv::Mat(), camera_matrix,
                                     image_size, CV_16SC2, undistort_map_1_, undistort_map_2_);
     }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 #include "algo/scene_graph/world.h"
 #include "algo/scene_graph/node_sequence_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"

@@ -93,14 +93,6 @@ namespace algo
         }
     };
 
-    struct Intrinsics
-    {
-        Eigen::Matrix3d K;
-        size_t width;
-        size_t height;
-        std::vector<double> distortion;
-    };
-
     struct FrameData
     {
         ImageFeatures frame_features;

@@ -32,10 +32,10 @@ namespace algo
                     return false;
                 }
 
-                double fx = intrinsics_.K(0, 0);
-                double fy = intrinsics_.K(1, 1);
-                double cx = intrinsics_.K(0, 2);
-                double cy = intrinsics_.K(1, 2);
+                double fx = intrinsics_.K()(0, 0);
+                double fy = intrinsics_.K()(1, 1);
+                double cx = intrinsics_.K()(0, 2);
+                double cy = intrinsics_.K()(1, 2);
 
                 residuals[0] = (fx * cam_point.x() / cam_point.z() + cx) - pt2d_.x();
                 residuals[1] = (fy * cam_point.y() / cam_point.z() + cy) - pt2d_.y();

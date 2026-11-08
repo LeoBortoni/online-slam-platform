@@ -112,8 +112,8 @@ namespace visualizer
         recording_.log_static("world", rerun::ViewCoordinates::RDF);
 
         recording_.log_static("world/camera",
-                              rerun::Pinhole(ColumnMajor(intrinsics.K))
-                                  .with_resolution(static_cast<float>(intrinsics.width), static_cast<float>(intrinsics.height)));
+                              rerun::Pinhole(ColumnMajor(intrinsics.K()))
+                                  .with_resolution(static_cast<float>(intrinsics.Width()), static_cast<float>(intrinsics.Height())));
     }
 
     void OnlineSlamVisualizer::Show(const model::SlamSnapshot &snapshot)

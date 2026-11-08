@@ -20,8 +20,8 @@ add_library(algo
     features/features_matcher.h
     frame_processor.cpp
     frame_processor.h
-    intrinsics_estimator.cpp
-    intrinsics_estimator.h
+    intrinsics.cpp
+    intrinsics.h
     metrics/reproj_error.cpp
     metrics/reproj_error.h
     odometry/two_view_reconstruction.h

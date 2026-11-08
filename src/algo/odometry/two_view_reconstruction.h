@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 #include "algo/frames_observation.h"
 
 namespace algo

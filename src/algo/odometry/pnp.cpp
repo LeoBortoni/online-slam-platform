@@ -25,7 +25,7 @@ namespace algo
         cv::Mat pts3d_cv, pts2d_cv, K;
         cv::eigen2cv(Eigen::MatrixXd(pts3d.transpose()), pts3d_cv);
         cv::eigen2cv(Eigen::MatrixXd(pts2d.transpose()), pts2d_cv);
-        cv::eigen2cv(intrinsics.K, K);
+        cv::eigen2cv(intrinsics.K(), K);
 
         std::vector<int> cv_inliers;
         cv::Mat rvec, tvec;
@@ -51,7 +51,7 @@ namespace algo
         Eigen::Matrix<double, 3, 4> extrinsics;
         extrinsics.block<3, 3>(0, 0) = R;
         extrinsics.col(3) = T;
-        Eigen::Matrix<double, 3, 4> P = intrinsics.K * extrinsics;
+        Eigen::Matrix<double, 3, 4> P = intrinsics.K() * extrinsics;
 
         std::vector<size_t> final_inliers;
         final_inliers.reserve(cv_inliers.size());

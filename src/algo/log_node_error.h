@@ -7,6 +7,7 @@
 
 #include "algo/metrics/reproj_error.h"
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 
 namespace algo
 {
@@ -23,7 +24,7 @@ namespace algo
         Eigen::Matrix<double, 3, 4> extrinsics;
         extrinsics.block<3, 3>(0, 0) = node.pose.Rwc();
         extrinsics.col(3) = node.pose.Twc();
-        Eigen::Matrix<double, 3, 4> P = intrinsics.K * extrinsics;
+        Eigen::Matrix<double, 3, 4> P = intrinsics.K() * extrinsics;
 
         Eigen::Matrix2Xd pts_2d(2, num_obs);
         Eigen::Matrix3Xd pts_3d(3, num_obs);

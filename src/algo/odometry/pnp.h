@@ -6,6 +6,7 @@
 #include <Eigen/Core>
 
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 
 namespace algo
 {

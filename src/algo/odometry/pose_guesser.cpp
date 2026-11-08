@@ -21,7 +21,7 @@ namespace algo
         }
 
         cv::Mat k_mat;
-        cv::eigen2cv(intrinsics.K, k_mat);
+        cv::eigen2cv(intrinsics.K(), k_mat);
 
         cv::Mat cv_pts1(pts1.cols(), 1, CV_64FC2, const_cast<double *>(pts1.data()));
         cv::Mat cv_pts2(pts2.cols(), 1, CV_64FC2, const_cast<double *>(pts2.data()));

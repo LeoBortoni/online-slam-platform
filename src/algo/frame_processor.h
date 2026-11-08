@@ -3,6 +3,7 @@
 #include <opencv2/core.hpp>
 
 #include "core.h"
+#include "algo/intrinsics.h"
 #include "contracts/i_features_detector.h"
 #include "contracts/i_frame_processor.h"
 

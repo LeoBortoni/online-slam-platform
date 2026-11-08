@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 #include "algo/scene_graph/world.h"
 #include "algo/frames_observation.h"
 

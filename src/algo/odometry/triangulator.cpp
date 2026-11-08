@@ -18,12 +18,12 @@ namespace algo
                                      const Eigen::Matrix2Xd &pts2)
         {
             Eigen::Matrix<double, 3, 4, Eigen::RowMajor> P1;
-            P1.leftCols<3>().noalias() = intrinsics.K * pose1.Rwc();
-            P1.rightCols<1>().noalias() = intrinsics.K * pose1.Twc();
+            P1.leftCols<3>().noalias() = intrinsics.K() * pose1.Rwc();
+            P1.rightCols<1>().noalias() = intrinsics.K() * pose1.Twc();
 
             Eigen::Matrix<double, 3, 4, Eigen::RowMajor> P2;
-            P2.leftCols<3>().noalias() = intrinsics.K * pose2.Rwc();
-            P2.rightCols<1>().noalias() = intrinsics.K * pose2.Twc();
+            P2.leftCols<3>().noalias() = intrinsics.K() * pose2.Rwc();
+            P2.rightCols<1>().noalias() = intrinsics.K() * pose2.Twc();
 
             cv::Mat cv_P1(3, 4, CV_64FC1, P1.data());
             cv::Mat cv_P2(3, 4, CV_64FC1, P2.data());
@@ -54,8 +54,8 @@ namespace algo
             Eigen::Matrix3Xd pts3d_local_1 = (pose1.Rwc() * pts3d).colwise() + pose1.Twc();
             Eigen::Matrix3Xd pts3d_local_2 = (pose2.Rwc() * pts3d).colwise() + pose2.Twc();
 
-            Eigen::RowVectorXd reproj_err_1 = (pts1 - (intrinsics.K * pts3d_local_1).colwise().hnormalized()).colwise().norm();
-            Eigen::RowVectorXd reproj_err_2 = (pts2 - (intrinsics.K * pts3d_local_2).colwise().hnormalized()).colwise().norm();
+            Eigen::RowVectorXd reproj_err_1 = (pts1 - (intrinsics.K() * pts3d_local_1).colwise().hnormalized()).colwise().norm();
+            Eigen::RowVectorXd reproj_err_2 = (pts2 - (intrinsics.K() * pts3d_local_2).colwise().hnormalized()).colwise().norm();
 
             for (size_t i = 0; i < num_pts; ++i)
             {

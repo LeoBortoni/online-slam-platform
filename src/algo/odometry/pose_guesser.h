@@ -7,6 +7,7 @@
 
 #include "algo/camera_pose.h"
 #include "algo/core.h"
+#include "algo/intrinsics.h"
 
 namespace algo
 {

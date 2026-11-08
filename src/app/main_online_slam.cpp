@@ -12,7 +12,7 @@
 #include "algo/features/features_detector.h"
 #include "algo/features/features_matcher.h"
 #include "algo/frame_processor.h"
-#include "algo/intrinsics_estimator.h"
+#include "algo/intrinsics.h"
 #include "algo/key_match_selector.h"
 #include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
                              options.refine_enabled, options.detector_features, options.min_homography_error_px,
                              options.max_track_loss ? fmt::format("{}", *options.max_track_loss) : std::string("off"));
 
-    algo::Intrinsics intrinsics = algo::IntrinsicsEstimator::FromJsonFile(options.intrinsics_filepath).value();
+    algo::Intrinsics intrinsics = algo::Intrinsics::FromJsonFile(options.intrinsics_filepath).value();
 
     services::VideoFrameProvider frame_provider(options.video_filepath);
     algo::OrbFeauturesDetector features_detector(options.detector_features);
