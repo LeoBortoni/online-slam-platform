@@ -14,20 +14,16 @@
 namespace algo
 {
     std::optional<TwoViewReconstruction> ReconstructTwoViews(const Intrinsics &intrinsics,
-                                                             const FramesObsevationMatches &matches)
+                                                             const Eigen::Matrix2Xd &pts2d_1,
+                                                             const Eigen::Matrix2Xd &pts2d_2)
     {
-        const Eigen::Matrix2Xd &pts1 = matches.pts2d_1;
-        const Eigen::Matrix2Xd &pts2 = matches.pts2d_2;
-        FrameID id1 = matches.frame1_id;
-        FrameID id2 = matches.frame2_id;
+        LOG(INFO) << fmt::format("Pts to guess pose: {}", pts2d_1.cols());
 
-        LOG(INFO) << fmt::format("Pts to guess pose: {}", pts1.cols());
-
-        std::optional<RelativePoseGuess> guess_result = GuessRelativePose(intrinsics, pts1, pts2);
+        std::optional<RelativePoseGuess> guess_result = GuessRelativePose(intrinsics, pts2d_1, pts2d_2);
 
         if (!guess_result)
         {
-            LOG(INFO) << fmt::format("Failed to guess relative pose between frame {} and frame {}", id1, id2);
+            LOG(INFO) << fmt::format("Failed to guess relative pose with {} pts", pts2d_1.cols());
             return std::nullopt;
         }
 
@@ -36,15 +32,15 @@ namespace algo
 
         LOG(INFO) << fmt::format("Guess Relative Pts inliers size {}", inlier_pts2d.size());
 
-        Eigen::Matrix2Xd filtered_pts1 = pts1(Eigen::all, inlier_pts2d);
-        Eigen::Matrix2Xd filtered_pts2 = pts2(Eigen::all, inlier_pts2d);
+        Eigen::Matrix2Xd filtered_pts1 = pts2d_1(Eigen::all, inlier_pts2d);
+        Eigen::Matrix2Xd filtered_pts2 = pts2d_2(Eigen::all, inlier_pts2d);
         CameraPose origin(Eigen::Vector3d::Zero(), Eigen::Matrix3d::Identity());
 
         Triangulation triangulation = TriangulatePts(intrinsics, origin, relative_pose, filtered_pts1, filtered_pts2);
 
         if (triangulation.pts3d.cols() == 0)
         {
-            LOG(INFO) << fmt::format("Failed to triangulate pts of frame {} and frame {} with number of pts {}", id1, id2, pts1.cols());
+            LOG(INFO) << fmt::format("Failed to triangulate {} pts", filtered_pts1.cols());
             return std::nullopt;
         }
 

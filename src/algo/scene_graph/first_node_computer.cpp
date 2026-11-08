@@ -16,7 +16,7 @@ namespace algo
 
         LOG(INFO) << fmt::format("Evaluating {} -> {}, with {} matches", curr, next, obs.pts2d_1.cols());
 
-        auto initial_geometry = ReconstructTwoViews(intrinsics, obs);
+        auto initial_geometry = ReconstructTwoViews(intrinsics, obs.pts2d_1, obs.pts2d_2);
 
         if (!initial_geometry.has_value())
         {

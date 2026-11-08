@@ -16,5 +16,6 @@ namespace algo
     };
 
     std::optional<TwoViewReconstruction> ReconstructTwoViews(const Intrinsics &intrinsics,
-                                                             const FramesObsevationMatches &matches);
+                                                             const Eigen::Matrix2Xd &pts2d_1,
+                                                             const Eigen::Matrix2Xd &pts2d_2);
 }

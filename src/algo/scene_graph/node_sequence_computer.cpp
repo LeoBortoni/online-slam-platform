@@ -6,6 +6,7 @@
 #include <glog/logging.h>
 #include <utility>
 
+#include "algo/odometry/pnp.h"
 #include "algo/odometry/triangulator.h"
 
 namespace algo
@@ -63,10 +64,8 @@ namespace algo
         }
     }
 
-    NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics,
-                                               PnPSolver &pnp_solver)
-        : intrinsics_(intrinsics),
-          pnp_solver_(pnp_solver)
+    NodeSequenceComputer::NodeSequenceComputer(const Intrinsics &intrinsics)
+        : intrinsics_(intrinsics)
     {
     }
 
@@ -79,7 +78,7 @@ namespace algo
             return std::nullopt;
         }
 
-        std::optional<PnPSolver::Result> pnp_result = pnp_solver_.Solve(intrinsics_, known_pts2d, known_pts3d);
+        std::optional<PnPSolution> pnp_result = SolvePnP(intrinsics_, known_pts2d, known_pts3d);
 
         if (!pnp_result)
         {

@@ -5,15 +5,13 @@
 
 #include "algo/core.h"
 #include "algo/frames_observation.h"
-#include "algo/odometry/pnp.h"
 
 namespace algo
 {
     class NodeSequenceComputer
     {
     public:
-        NodeSequenceComputer(const Intrinsics &intrinsics,
-                             PnPSolver &pnp_solver);
+        explicit NodeSequenceComputer(const Intrinsics &intrinsics);
 
         struct NextResult
         {
@@ -38,6 +36,5 @@ namespace algo
 
     private:
         const Intrinsics intrinsics_;
-        PnPSolver &pnp_solver_;
     };
 }

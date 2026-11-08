@@ -86,9 +86,6 @@
                 <mxCell id="c-features-matcher" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="FeaturesMatcher" vertex="1">
                     <mxGeometry as="geometry" x="370" y="1010" width="160" height="60" />
                 </mxCell>
-                <mxCell id="c-reconstruct-two-views" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="ReconstructTwoViews()" vertex="1">
-                    <mxGeometry as="geometry" x="550" y="1010" width="160" height="60" />
-                </mxCell>
                 <mxCell id="c-node-sequence-computer" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="NodeSequenceComputer" vertex="1">
                     <mxGeometry as="geometry" x="910" y="1010" width="160" height="60" />
                 </mxCell>
@@ -98,29 +95,8 @@
                 <mxCell id="c-orb-detector" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="OrbFeauturesDetector" vertex="1">
                     <mxGeometry as="geometry" x="190" y="1130" width="160" height="60" />
                 </mxCell>
-                <mxCell id="c-guess-relative-pose" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="GuessRelativePose()" vertex="1">
-                    <mxGeometry as="geometry" x="370" y="1130" width="160" height="60" />
-                </mxCell>
-                <mxCell id="c-triangulate-pts" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="TriangulatePts()" vertex="1">
-                    <mxGeometry as="geometry" x="550" y="1130" width="160" height="60" />
-                </mxCell>
-                <mxCell id="c-pnp-solver" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="PnPSolver" vertex="1">
-                    <mxGeometry as="geometry" x="910" y="1130" width="160" height="60" />
-                </mxCell>
-                <mxCell id="c-is-keyframe" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="IsKeyFrame()" vertex="1">
-                    <mxGeometry as="geometry" x="550" y="890" width="160" height="60" />
-                </mxCell>
-                <mxCell id="c-refine-points" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="RefinePoints()" vertex="1">
-                    <mxGeometry as="geometry" x="1270" y="1130" width="160" height="60" />
-                </mxCell>
-                <mxCell id="e-calls-is-keyframe" edge="1" parent="1" source="c-key-match-selector" target="c-is-keyframe" style="edgeStyle=none;html=1;dashed=1;dashPattern=8 4;endArrow=open;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
-                <mxCell id="e-calls-refine-points" edge="1" parent="1" source="c-node-refiner" target="c-refine-points" style="edgeStyle=none;html=1;dashed=1;dashPattern=8 4;endArrow=open;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
-                <mxCell id="c-legend" parent="1" vertex="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;" value="solid arrow: depends on (constructor reference)&lt;br&gt;dashed hollow arrow: implements&lt;br&gt;filled diamond: owns (by value)&lt;br&gt;dotted arrow: takes as a call argument&lt;br&gt;square box: free function; long-dashed arrow: calls it">
-                    <mxGeometry x="10" y="1230" width="420" height="90" as="geometry" />
+                <mxCell id="c-legend" parent="1" vertex="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;" value="solid arrow: depends on (constructor reference)&lt;br&gt;dashed hollow arrow: implements&lt;br&gt;filled diamond: owns (by value)&lt;br&gt;dotted arrow: takes as a call argument">
+                    <mxGeometry x="10" y="1230" width="420" height="70" as="geometry" />
                 </mxCell>
                 <mxCell id="e-uses-0" edge="1" parent="1" source="5xvEtBEG34WDBvK1ISWt-11" target="c-frame-processor-if" style="edgeStyle=none;html=1;">
                     <mxGeometry relative="1" as="geometry" />
@@ -140,25 +116,10 @@
                 <mxCell id="e-uses-7" edge="1" parent="1" source="5xvEtBEG34WDBvK1ISWt-21" target="c-graph-sequencer" style="edgeStyle=none;html=1;">
                     <mxGeometry relative="1" as="geometry" />
                 </mxCell>
-                <mxCell id="e-uses-8" edge="1" parent="1" source="c-first-node-computer" target="c-reconstruct-two-views" style="edgeStyle=none;html=1;dashed=1;dashPattern=8 4;endArrow=open;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
-                <mxCell id="e-uses-11" edge="1" parent="1" source="c-reconstruct-two-views" target="c-guess-relative-pose" style="edgeStyle=none;html=1;dashed=1;dashPattern=8 4;endArrow=open;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
-                <mxCell id="e-uses-12" edge="1" parent="1" source="c-reconstruct-two-views" target="c-triangulate-pts" style="edgeStyle=none;html=1;dashed=1;dashPattern=8 4;endArrow=open;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
                 <mxCell id="e-uses-14" edge="1" parent="1" source="c-graph-sequencer" target="c-node-sequence-computer" style="edgeStyle=none;html=1;">
                     <mxGeometry relative="1" as="geometry" />
                 </mxCell>
                 <mxCell id="e-uses-16" edge="1" parent="1" source="c-graph-sequencer" target="c-node-refiner" style="edgeStyle=none;html=1;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
-                <mxCell id="e-uses-18" edge="1" parent="1" source="c-node-sequence-computer" target="c-pnp-solver" style="edgeStyle=none;html=1;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
-                <mxCell id="e-uses-19" edge="1" parent="1" source="c-node-sequence-computer" target="c-triangulate-pts" style="edgeStyle=none;html=1;dashed=1;dashPattern=8 4;endArrow=open;">
                     <mxGeometry relative="1" as="geometry" />
                 </mxCell>
                 <mxCell id="e-implements-0" edge="1" parent="1" source="c-video-frame-provider" target="5xvEtBEG34WDBvK1ISWt-16" style="edgeStyle=none;html=1;dashed=1;endArrow=block;endFill=0;endSize=10;">

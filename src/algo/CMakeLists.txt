@@ -31,6 +31,7 @@ add_library(algo
     odometry/pose_guesser.h
     odometry/triangulator.h
     odometry/pnp.h
+    odometry/pnp.cpp
     odometry/keyframe_selector.h
     odometry/keyframe_selector.cpp
     odometry/refine_points.h

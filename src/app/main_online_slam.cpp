@@ -14,7 +14,6 @@
 #include "algo/frame_processor.h"
 #include "algo/intrinsics_estimator.h"
 #include "algo/key_match_selector.h"
-#include "algo/odometry/pnp.h"
 #include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
 #include "algo/scene_graph/graph_sequencer.h"
@@ -56,8 +55,7 @@ int main(int argc, char *argv[])
 
     algo::FirstNodeComputer first_node_computer;
 
-    algo::PnPSolver pnp_solver;
-    algo::NodeSequenceComputer node_sequence_computer(intrinsics, pnp_solver);
+    algo::NodeSequenceComputer node_sequence_computer(intrinsics);
     algo::GraphNodeRefiner graph_node_refiner(intrinsics);
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, graph_node_refiner, options.refine_enabled);
 
