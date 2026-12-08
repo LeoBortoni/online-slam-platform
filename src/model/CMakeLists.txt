@@ -13,5 +13,6 @@ target_link_libraries(
   PUBLIC
     core
     algo
+    controller
     services
 )

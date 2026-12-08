@@ -13,12 +13,14 @@ namespace model
 {
     OnlineSlamModel::OnlineSlamModel(services::IFrameProvider &frame_provider,
                                      algo::IFrameProcessor &frame_processor,
-                                     algo::KeyMatchSelector &key_match_selector,
-                                     algo::SceneGraphBuilder &scene_graph_builder)
+                                     controller::KeyFrameController &keyframe_controller,
+                                     algo::SceneGraphBuilder &scene_graph_builder,
+                                     algo::Relocalizer &relocalizer)
         : frame_provider_(frame_provider),
           frame_processor_(frame_processor),
-          key_match_selector_(key_match_selector),
-          scene_graph_builder_(scene_graph_builder)
+          keyframe_controller_(keyframe_controller),
+          scene_graph_builder_(scene_graph_builder),
+          relocalizer_(relocalizer)
     {
     }
 
@@ -29,56 +31,119 @@ namespace model
 
     void OnlineSlamModel::Run()
     {
-        GraphSnapshot graph_snapshot;
+        if (state_ == SlamState::kIdle)
+        {
+            state_ = SlamState::kInitializing;
+        }
 
         while (std::optional<services::Frame> frame = frame_provider_.Next())
         {
             algo::ProcessedFrame processed = frame_processor_.ProcessFrame(frame->image, frame->id);
 
-            if (state_ == SlamState::kRunning && processed.frame_data && Track(*processed.frame_data))
+            if (state_ == SlamState::kInitializing)
             {
-                graph_snapshot = TakeGraphSnapshot(world_);
+                state_ = TransitOnInitLocalize(processed.frame_data);
+                snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},
+                                                .state = state_,
+                                                .graph = TakeGraphSnapshot(world_)});
+                continue;
+            }
+
+            if (state_ == SlamState::kRunning)
+            {
+                state_ = TransitOnLocalize(processed.frame_data);
+            }
+
+            if (state_ == SlamState::kLost)
+            {
+                state_ = TransitOnRelocalize(processed.frame_data);
             }
 
             snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},
                                             .state = state_,
-                                            .graph = graph_snapshot});
+                                            .graph = TakeGraphSnapshot(world_)});
         }
 
         LOG(INFO) << fmt::format("Online SLAM finished with {} nodes", world_.AllNodes().size());
     }
 
-    bool OnlineSlamModel::Track(const algo::FrameData &frame_data)
+    SlamState OnlineSlamModel::TransitOnInitLocalize(const algo::FrameData &frame_data)
     {
-        const bool initializing = world_.Empty();
-        std::optional<algo::FrameMatch> keyframe = key_match_selector_.Append(frame_data);
-
-        if (!reference_features_)
+        if (!keyframe_controller_.HasReference())
         {
-            reference_features_ = frame_data.frame_features;
+            keyframe_controller_.SetReference(frame_data);
+            return SlamState::kInitializing;
+        }
+
+        std::optional<algo::FrameMatch> keyframe = keyframe_controller_.Append(frame_data);
+
+        if (keyframe_controller_.IsBroken())
+        {
+            keyframe_controller_.SetReference(frame_data);
+            return SlamState::kInitializing;
         }
 
         if (!keyframe)
         {
-            return false;
+            return SlamState::kInitializing;
         }
 
         const algo::FramesObsevationMatches match =
-            algo::ToFramesObservationMatches(*keyframe, *reference_features_, frame_data.frame_features);
-        reference_features_ = frame_data.frame_features;
+            algo::ToFramesObservationMatches(*keyframe, keyframe_controller_.GetReference().frame_features, frame_data.frame_features);
+        keyframe_controller_.SetReference(frame_data);
 
-        if (scene_graph_builder_.Add(world_, match))
+        if (!scene_graph_builder_.Add(world_, match))
         {
-            return true;
+            LOG(INFO) << fmt::format("Online SLAM initialization failed at frame {}: keyframe {} -> {} could not initialize the graph, restarting from frame {}",
+                                     frame_data.id, keyframe->frame1, keyframe->frame2, frame_data.id);
+            return SlamState::kInitializing;
         }
 
-        if (!initializing)
+        return SlamState::kRunning;
+    }
+
+    SlamState OnlineSlamModel::TransitOnLocalize(const algo::FrameData &frame_data)
+    {
+        if (!keyframe_controller_.HasReference())
         {
-            state_ = SlamState::kLost;
+            keyframe_controller_.SetReference(frame_data);
+            return SlamState::kRunning;
+        }
+
+        std::optional<algo::FrameMatch> keyframe = keyframe_controller_.Append(frame_data);
+
+        if (keyframe_controller_.IsBroken())
+        {
+            return SlamState::kLost;
+        }
+
+        if (!keyframe)
+        {
+            return SlamState::kRunning;
+        }
+
+        const algo::FramesObsevationMatches match =
+            algo::ToFramesObservationMatches(*keyframe, keyframe_controller_.GetReference().frame_features, frame_data.frame_features);
+
+        if (!scene_graph_builder_.Add(world_, match))
+        {
             LOG(INFO) << fmt::format("Online SLAM lost at frame {}: keyframe {} -> {} could not extend the graph",
                                      frame_data.id, keyframe->frame1, keyframe->frame2);
+            return SlamState::kLost;
         }
 
-        return false;
+        keyframe_controller_.SetReference(frame_data);
+        return SlamState::kRunning;
+    }
+
+    SlamState OnlineSlamModel::TransitOnRelocalize(const algo::FrameData &frame_data)
+    {
+        if (relocalizer_.Relocalize(world_, frame_data))
+        {
+            keyframe_controller_.SetReference(frame_data);
+            return SlamState::kRunning;
+        }
+
+        return SlamState::kLost;
     }
 }

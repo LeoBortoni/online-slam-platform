@@ -70,11 +70,17 @@ namespace algo
         }
     }
 
+    bool KeyMatchSelector::AreTracksDecayed(int candidate_count)
+    {
+        reference_peak_tracks_ = std::max(reference_peak_tracks_, candidate_count);
+        return max_track_loss_ && candidate_count <= (1.0 - *max_track_loss_) * reference_peak_tracks_;
+    }
+
     std::optional<FrameMatch> KeyMatchSelector::Append(const FrameData &frame)
     {
         if (!reference_)
         {
-            reference_ = frame;
+            LOG(WARNING) << "No reference has been set!";
             return std::nullopt;
         }
 
@@ -82,19 +88,9 @@ namespace algo
         std::vector<FeatureMatch> filtered = FilterMatchesByEpipolarGeometry(
             reference_->frame_features.feature_pts, frame.frame_features.feature_pts, matches);
 
-        constexpr size_t kMinTrackedCorrespondences = 30;
-        if (filtered.size() < kMinTrackedCorrespondences)
-        {
-            LOG(INFO) << fmt::format("Tracking lost: frame {} shares {} correspondences with reference {}, needs {}",
-                                     frame.id, filtered.size(), reference_->id, kMinTrackedCorrespondences);
-            return std::nullopt;
-        }
-
         auto [reference_pts, candidate_pts] = CorrespondencePoints(
             reference_->frame_features.feature_pts, frame.frame_features.feature_pts, filtered);
-        const int tracks = static_cast<int>(candidate_pts.cols());
-        reference_peak_tracks_ = std::max(reference_peak_tracks_, tracks);
-        const bool tracks_decayed = max_track_loss_ && tracks <= (1.0 - *max_track_loss_) * reference_peak_tracks_;
+        const bool tracks_decayed = AreTracksDecayed(static_cast<int>(candidate_pts.cols()));
 
         if (!tracks_decayed && !IsKeyFrame(reference_pts, candidate_pts, criteria_))
         {
@@ -105,13 +101,12 @@ namespace algo
         LOG(INFO) << fmt::format("Keyframe {} -> {} ({} frames apart): {} matches{}",
                                  reference_->id, frame.id, frame.id - reference_->id, filtered.size(),
                                  tracks_decayed ? fmt::format(", forced by track decay ({} of peak {})",
-                                                              tracks, reference_peak_tracks_)
+                                                              candidate_pts.cols(), reference_peak_tracks_)
                                                 : "");
 
         FrameMatch keyframe_match{.frame1 = reference_->id,
                                   .frame2 = frame.id,
                                   .features_match = std::move(filtered)};
-        reference_ = frame;
         reference_peak_tracks_ = 0;
 
         return keyframe_match;

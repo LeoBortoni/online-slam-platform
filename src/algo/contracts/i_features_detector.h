@@ -13,6 +13,6 @@ namespace algo
     public:
         virtual ~IFeaturesDetector() = default;
 
-        virtual std::optional<ImageFeatures> Detect(const cv::Mat &frame) = 0;
+        virtual ImageFeatures Detect(const cv::Mat &frame) = 0;
     };
 }

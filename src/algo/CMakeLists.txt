@@ -36,6 +36,8 @@ add_library(algo
     odometry/keyframe_selector.cpp
     odometry/refine_points.h
     odometry/refine_points.cpp
+    odometry/relocalizer.h
+    odometry/relocalizer.cpp
     scene_graph/world.h
     scene_graph/world.cpp
     scene_graph/first_node_computer.h

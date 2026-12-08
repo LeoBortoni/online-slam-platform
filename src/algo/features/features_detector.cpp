@@ -13,7 +13,7 @@
 
 namespace algo
 {
-    std::optional<ImageFeatures> OrbFeauturesDetector::Detect(const cv::Mat &frame)
+    ImageFeatures OrbFeauturesDetector::Detect(const cv::Mat &frame)
     {
         assert(frame.type() == CV_8UC1);
 
@@ -22,11 +22,6 @@ namespace algo
         cv::Mat cv_descriptors;
 
         detector_->detectAndCompute(frame, cv::noArray(), cv_keypoints, cv_descriptors);
-
-        if (cv_keypoints.empty() || cv_descriptors.empty())
-        {
-            return std::nullopt;
-        }
 
         ImageFeatures img_features;
         img_features.feature_pts.reserve(cv_keypoints.size());

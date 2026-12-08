@@ -102,7 +102,7 @@ namespace algo
     struct ProcessedFrame
     {
         cv::Mat image;
-        std::optional<FrameData> frame_data;
+        FrameData frame_data;
     };
 
     struct FeatureMatch

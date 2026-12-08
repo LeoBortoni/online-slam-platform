@@ -7,7 +7,8 @@
 
 #include "core/observable.h"
 #include "algo/contracts/i_frame_processor.h"
-#include "algo/key_match_selector.h"
+#include "algo/odometry/relocalizer.h"
+#include "controller/keyframe_controller.h"
 #include "algo/scene_graph/scene_graph_builder.h"
 #include "algo/scene_graph/world.h"
 #include "services/contracts/i_frame_provider.h"
@@ -21,22 +22,25 @@ namespace model
     public:
         OnlineSlamModel(services::IFrameProvider &frame_provider,
                         algo::IFrameProcessor &frame_processor,
-                        algo::KeyMatchSelector &key_match_selector,
-                        algo::SceneGraphBuilder &scene_graph_builder);
+                        controller::KeyFrameController &keyframe_controller,
+                        algo::SceneGraphBuilder &scene_graph_builder,
+                        algo::Relocalizer &relocalizer);
 
         void Subscribe(asio::any_io_executor executor, std::function<void(SlamSnapshot &&)> on_snapshot);
         void Run();
 
     private:
-        bool Track(const algo::FrameData &frame_data);
+        SlamState TransitOnRelocalize(const algo::FrameData &frame_data);
+        SlamState TransitOnLocalize(const algo::FrameData &frame_data);
+        SlamState TransitOnInitLocalize(const algo::FrameData &frame_data);
 
         services::IFrameProvider &frame_provider_;
         algo::IFrameProcessor &frame_processor_;
-        algo::KeyMatchSelector &key_match_selector_;
+        controller::KeyFrameController &keyframe_controller_;
         algo::SceneGraphBuilder &scene_graph_builder_;
+        algo::Relocalizer &relocalizer_;
         algo::World world_;
-        std::optional<algo::ImageFeatures> reference_features_;
-        SlamState state_ = SlamState::kRunning;
+        SlamState state_ = SlamState::kIdle;
         core::Observable<SlamSnapshot> snapshots_;
     };
 }

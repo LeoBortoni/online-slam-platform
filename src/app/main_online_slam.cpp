@@ -14,11 +14,13 @@
 #include "algo/frame_processor.h"
 #include "algo/intrinsics.h"
 #include "algo/key_match_selector.h"
+#include "algo/odometry/relocalizer.h"
 #include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "algo/scene_graph/node_sequence_computer.h"
 #include "algo/scene_graph/scene_graph_builder.h"
+#include "controller/keyframe_controller.h"
 #include "model/online_slam_model.h"
 #include "services/video_frame_provider.h"
 #include "visualizer/online_slam_visualizer.h"
@@ -52,6 +54,7 @@ int main(int argc, char *argv[])
         features_matcher,
         algo::KeyFrameCriteria{.min_homography_error_px = options.min_homography_error_px},
         options.max_track_loss);
+    controller::KeyFrameController keyframe_controller(key_match_selector);
 
     algo::FirstNodeComputer first_node_computer;
 
@@ -60,9 +63,11 @@ int main(int argc, char *argv[])
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, graph_node_refiner, options.refine_enabled);
 
     algo::SceneGraphBuilder scene_graph_builder(intrinsics, first_node_computer, graph_sequencer);
+    algo::Relocalizer relocalizer(intrinsics, features_matcher);
 
     asio::thread_pool pool(1);
-    model::OnlineSlamModel online_slam_model(frame_provider, frame_processor, key_match_selector, scene_graph_builder);
+    model::OnlineSlamModel online_slam_model(frame_provider, frame_processor, keyframe_controller,
+                                             scene_graph_builder, relocalizer);
     visualizer::OnlineSlamVisualizer online_slam_visualizer(intrinsics);
 
     online_slam_model.Subscribe(asio::make_strand(pool), [&online_slam_visualizer](const model::SlamSnapshot &snapshot)

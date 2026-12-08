@@ -77,14 +77,8 @@ namespace algo
         {
             ShowDebugFrame(image, img_features);
         }
-
-        if (!img_features.has_value())
-        {
-            return ProcessedFrame{.image = std::move(image), .frame_data = std::nullopt};
-        }
-
         return ProcessedFrame{.image = std::move(image),
-                              .frame_data = FrameData{.frame_features = std::move(*img_features), .id = id}};
+                              .frame_data = FrameData{.frame_features = img_features, .id = id}};
     }
 
 }

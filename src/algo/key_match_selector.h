@@ -15,8 +15,14 @@ namespace algo
             : features_matcher_(features_matcher), criteria_(criteria), max_track_loss_(max_track_loss) {}
 
         std::optional<FrameMatch> Append(const FrameData &frame);
+        void SetReference(FrameData reference)
+        {
+            reference_ = std::move(reference);
+            reference_peak_tracks_ = 0;
+        }
 
     private:
+        bool AreTracksDecayed(int candidate_count);
         IFeaturesMatcher &features_matcher_;
         KeyFrameCriteria criteria_;
         std::optional<double> max_track_loss_;

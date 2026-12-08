@@ -4,7 +4,10 @@ namespace model
 {
     enum class SlamState
     {
+        kIdle,
+        kInitializing,
         kRunning,
-        kLost
+        kLost,
+        kLostBeyondRepair
     };
 }
