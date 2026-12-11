@@ -8,6 +8,7 @@ namespace app
 {
     struct CommandLineOptions
     {
+        std::string config_filepath;
         std::string intrinsics_filepath;
         std::string video_filepath;
         bool refine_enabled = true;

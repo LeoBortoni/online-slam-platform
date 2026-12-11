@@ -8,8 +8,8 @@
 
 namespace algo
 {
-    std::optional<FirstNodeComputer::InitialNodes> FirstNodeComputer::ComputeNodes(const Intrinsics &intrinsics,
-                                                                                   const FramesObsevationMatches &obs)
+    std::optional<InitialNodes> ComputeFirstNodes(const Intrinsics &intrinsics,
+                                                  const FramesObsevationMatches &obs)
     {
         auto curr = obs.frame1_id;
         auto next = obs.frame2_id;
@@ -24,7 +24,9 @@ namespace algo
             return std::nullopt;
         }
 
-        if (initial_geometry->pts3d.cols() < min_number_3dpts_)
+        constexpr Eigen::Index kMinNumber3dPts = 9;
+
+        if (initial_geometry->pts3d.cols() < kMinNumber3dPts)
         {
             LOG(INFO) << fmt::format("Evaluating {} -> {} failed with no min amount of pts: {}", curr, next, initial_geometry->pts3d.cols());
             return std::nullopt;

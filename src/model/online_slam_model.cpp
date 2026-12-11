@@ -33,8 +33,19 @@ namespace model
     {
         if (state_ == SlamState::kIdle)
         {
+            LOG(INFO) << fmt::format("Online SLAM state {} -> {}", ToString(state_), ToString(SlamState::kInitializing));
             state_ = SlamState::kInitializing;
         }
+
+        const auto transit_to = [this](SlamState next, algo::FrameID frame_id)
+        {
+            if (next != state_)
+            {
+                LOG(INFO) << fmt::format("Online SLAM state {} -> {} at frame {}", ToString(state_), ToString(next), frame_id);
+            }
+
+            state_ = next;
+        };
 
         while (std::optional<services::Frame> frame = frame_provider_.Next())
         {
@@ -42,7 +53,7 @@ namespace model
 
             if (state_ == SlamState::kInitializing)
             {
-                state_ = TransitOnInitLocalize(processed.frame_data);
+                transit_to(TransitOnInitLocalize(processed.frame_data), frame->id);
                 snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},
                                                 .state = state_,
                                                 .graph = TakeGraphSnapshot(world_)});
@@ -51,12 +62,12 @@ namespace model
 
             if (state_ == SlamState::kRunning)
             {
-                state_ = TransitOnLocalize(processed.frame_data);
+                transit_to(TransitOnLocalize(processed.frame_data), frame->id);
             }
 
             if (state_ == SlamState::kLost)
             {
-                state_ = TransitOnRelocalize(processed.frame_data);
+                transit_to(TransitOnRelocalize(processed.frame_data), frame->id);
             }
 
             snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},

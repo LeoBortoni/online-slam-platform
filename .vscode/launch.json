@@ -2,10 +2,10 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "app",
+      "name": "online-slam-simulator",
       "type": "cppvsdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/out/build/windows-release/app.exe",
+      "program": "${workspaceFolder}/out/build/windows-release/app_online_slam.exe",
       "args": [
         "--config",
         "${workspaceFolder}/config/config.ini"
@@ -15,13 +15,13 @@
       "console": "integratedTerminal"
     },
         {
-      "name": "online_slam",
+      "name": "online-slam-real",
       "type": "cppvsdbg",
       "request": "launch",
       "program": "${workspaceFolder}/out/build/windows-release/app_online_slam.exe",
       "args": [
         "--config",
-        "${workspaceFolder}/config/config.ini"
+        "${workspaceFolder}/config/config-real-video.ini"
       ],
       "cwd": "${workspaceFolder}",
       "stopAtEntry": false,

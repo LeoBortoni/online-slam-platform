@@ -13,14 +13,12 @@ namespace algo
     {
     public:
         SceneGraphBuilder(const Intrinsics &intrinsics,
-                          FirstNodeComputer &first_node_computer,
                           GraphSequencer &graph_sequencer);
 
         bool Add(World &world, const FramesObsevationMatches &match);
 
     private:
         const Intrinsics intrinsics_;
-        FirstNodeComputer &first_node_computer_;
         GraphSequencer &graph_sequencer_;
     };
 }

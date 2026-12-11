@@ -1,5 +1,7 @@
 #include <expected>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 #include <asio/strand.hpp>
@@ -15,7 +17,6 @@
 #include "algo/intrinsics.h"
 #include "algo/key_match_selector.h"
 #include "algo/odometry/relocalizer.h"
-#include "algo/scene_graph/first_node_computer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "algo/scene_graph/node_sequence_computer.h"
@@ -39,6 +40,10 @@ int main(int argc, char *argv[])
 
     const app::CommandLineOptions &options = parsed_options.value();
 
+    std::ifstream config_file(options.config_filepath);
+    LOG(INFO) << fmt::format("Config file {}:\n{}", options.config_filepath,
+                             std::string(std::istreambuf_iterator<char>(config_file), std::istreambuf_iterator<char>()));
+
     LOG(INFO) << fmt::format("Online SLAM parameters: video={}, intrinsics={}, refine={}, features={}, min_homography_error_px={}, max_track_loss={}",
                              options.video_filepath, options.intrinsics_filepath,
                              options.refine_enabled, options.detector_features, options.min_homography_error_px,
@@ -56,13 +61,11 @@ int main(int argc, char *argv[])
         options.max_track_loss);
     controller::KeyFrameController keyframe_controller(key_match_selector);
 
-    algo::FirstNodeComputer first_node_computer;
-
     algo::NodeSequenceComputer node_sequence_computer(intrinsics);
     algo::GraphNodeRefiner graph_node_refiner(intrinsics);
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, graph_node_refiner, options.refine_enabled);
 
-    algo::SceneGraphBuilder scene_graph_builder(intrinsics, first_node_computer, graph_sequencer);
+    algo::SceneGraphBuilder scene_graph_builder(intrinsics, graph_sequencer);
     algo::Relocalizer relocalizer(intrinsics, features_matcher);
 
     asio::thread_pool pool(1);

@@ -18,7 +18,7 @@ namespace app
         cli.add_option("--min-homography-error-px", options.min_homography_error_px, "Median homography fitting error (px) at which a frame becomes a keyframe.");
         cli.add_option("--max-track-loss", options.max_track_loss, "Share (0-1) of the reference's tracks that may be lost before a keyframe is forced. Unset disables the check.");
 
-        cli.set_config("--config", "config/config.ini", "Read the parameters from a config file.");
+        CLI::Option *config_option = cli.set_config("--config", "config/config.ini", "Read the parameters from a config file.");
 
         try
         {
@@ -30,6 +30,8 @@ namespace app
             cli.exit(e, buffer, buffer);
             return std::unexpected(buffer.str());
         }
+
+        options.config_filepath = config_option->as<std::string>();
 
         return options;
     }
