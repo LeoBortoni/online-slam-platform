@@ -214,15 +214,10 @@ namespace visualizer
 
     void OnlineSlamVisualizer::ShowState(model::SlamState state, algo::FrameID frame_id)
     {
-        if (state == model::SlamState::kLost)
-        {
-            recording_.log("status", rerun::TextLog(fmt::format("Tracking lost at frame {}", frame_id))
-                                         .with_level(rerun::TextLogLevel::Warning));
-            return;
-        }
+        const bool is_lost = state == model::SlamState::kLost || state == model::SlamState::kLostBeyondRepair;
 
-        recording_.log("status", rerun::TextLog(fmt::format("Tracking from frame {}", frame_id))
-                                     .with_level(rerun::TextLogLevel::Info));
+        recording_.log("status", rerun::TextLog(fmt::format("State: {} (from frame {})", model::ToString(state), frame_id))
+                                     .with_level(is_lost ? rerun::TextLogLevel::Warning : rerun::TextLogLevel::Info));
     }
 
     void OnlineSlamVisualizer::ShowImage(const cv::Mat &image)

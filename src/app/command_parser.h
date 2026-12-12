@@ -13,7 +13,7 @@ namespace app
         std::string video_filepath;
         bool refine_enabled = true;
         int detector_features = 2000;
-        double min_homography_error_px = 5.0;
+        double min_homography_error_px = 2.5;
         std::optional<double> max_track_loss;
     };
 
