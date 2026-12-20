@@ -18,7 +18,7 @@ namespace algo
             matcher_ = cv::BFMatcher::create(cv::NORM_HAMMING, false);
         }
 
-        std::vector<FeatureMatch> GetMatch(const ImageFeatures &if1, const ImageFeatures &if2) override;
+        std::vector<FeatureMatch> GetMatch(const ImageFeatures &if1, const ImageFeatures &if2) const override;
 
     private:
         cv::Ptr<cv::BFMatcher> matcher_;

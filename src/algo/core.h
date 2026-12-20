@@ -15,17 +15,12 @@
 namespace algo
 {
     template <typename Key, typename Value>
-    using Map = std::unordered_map<Key, Value>;
+    using Map = std::map<Key, Value>;
 
     struct FeaturePoint
     {
         double x;
         double y;
-        double size = 0.0;
-        double angle = -1.0;
-        double response = 0.0;
-        int octave = 0;
-        int class_id = -1;
     };
 
     using FrameID = size_t;
@@ -42,8 +37,6 @@ namespace algo
             return description.size() == other.description.size() && description == other.description;
         }
     };
-
-    using Descriptors = std::vector<Descriptor>;
 
     struct Observation
     {
@@ -83,7 +76,7 @@ namespace algo
 
     struct ImageFeatures
     {
-        Descriptors descriptors;
+        std::vector<Descriptor> descriptors;
         std::vector<FeaturePoint> feature_pts;
 
         Descriptor DescriptorAt(FeatureIdx index) const

@@ -14,11 +14,11 @@ namespace algo
 
         return cv::KeyPoint(to_float(feature_pt.x),
                             to_float(feature_pt.y),
-                            to_float(feature_pt.size),
-                            to_float(feature_pt.angle),
-                            to_float(feature_pt.response),
-                            feature_pt.octave,
-                            feature_pt.class_id);
+                            0.f,
+                            0.f,
+                            0.f,
+                            0,
+                            0);
     }
 
     inline FeaturePoint FromCv(const cv::KeyPoint &cv_kp)
@@ -27,11 +27,6 @@ namespace algo
         { return static_cast<double>(v); };
 
         return {to_double(cv_kp.pt.x),
-                to_double(cv_kp.pt.y),
-                to_double(cv_kp.size),
-                to_double(cv_kp.angle),
-                to_double(cv_kp.response),
-                cv_kp.octave,
-                cv_kp.class_id};
+                to_double(cv_kp.pt.y)};
     }
 }

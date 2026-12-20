@@ -29,8 +29,8 @@ namespace algo
         FrameID frame2_id;
         Eigen::Matrix2Xd pts2d_1;
         Eigen::Matrix2Xd pts2d_2;
-        Descriptors descriptors_1;
-        Descriptors descriptors_2;
+        std::vector<Descriptor> descriptors_1;
+        std::vector<Descriptor> descriptors_2;
 
         size_t MatchCount() const { return static_cast<size_t>(pts2d_1.cols()); }
 
@@ -58,8 +58,8 @@ namespace algo
 
         Eigen::Matrix2Xd pts1(2, num_matches);
         Eigen::Matrix2Xd pts2(2, num_matches);
-        Descriptors descriptors_1(num_matches);
-        Descriptors descriptors_2(num_matches);
+        std::vector<Descriptor> descriptors_1(num_matches);
+        std::vector<Descriptor> descriptors_2(num_matches);
 
         for (size_t j = 0; j < num_matches; ++j)
         {

@@ -149,7 +149,7 @@ namespace model
 
     SlamState OnlineSlamModel::TransitOnRelocalize(const algo::FrameData &frame_data)
     {
-        if (relocalizer_.Relocalize(world_, frame_data))
+        if (relocalizer_.Relocalize(world_, keyframe_controller_.GetReference(), frame_data))
         {
             keyframe_controller_.SetReference(frame_data);
             return SlamState::kRunning;

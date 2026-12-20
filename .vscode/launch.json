@@ -28,19 +28,6 @@
       "console": "integratedTerminal"
     },
     {
-      "name": "app_simulator",
-      "type": "cppvsdbg",
-      "request": "launch",
-      "program": "${workspaceFolder}/out/build/windows-release/app_simulator.exe",
-      "args": [
-        "--config",
-        "${workspaceFolder}/config/config.ini"
-      ],
-      "cwd": "${workspaceFolder}",
-      "stopAtEntry": false,
-      "console": "integratedTerminal"
-    },
-    {
       "name": "(Windows) Attach",
       "type": "cppvsdbg",
       "request": "attach",

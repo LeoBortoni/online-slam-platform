@@ -7,7 +7,7 @@
 
 #include "core/observable.h"
 #include "algo/contracts/i_frame_processor.h"
-#include "algo/odometry/relocalizer.h"
+#include "algo/scene_graph/relocalizer.h"
 #include "controller/keyframe_controller.h"
 #include "algo/scene_graph/scene_graph_builder.h"
 #include "algo/scene_graph/world.h"
@@ -30,6 +30,7 @@ namespace model
         void Run();
 
     private:
+        // TODO: Model the transitioning of states to be testable.
         SlamState TransitOnRelocalize(const algo::FrameData &frame_data);
         SlamState TransitOnLocalize(const algo::FrameData &frame_data);
         SlamState TransitOnInitLocalize(const algo::FrameData &frame_data);

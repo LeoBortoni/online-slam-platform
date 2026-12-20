@@ -26,6 +26,8 @@ namespace algo
         algo::Tracks GetTracks(std::vector<TrackID> ids) const;
         algo::Tracks GetTracksForNodes(std::vector<FrameID> node_ids) const;
 
+        std::vector<FrameID> ListAllNodes() const;
+
         algo::Nodes AllNodes() const { return nodes_; }
         algo::Tracks AllTracks() const { return tracks_; }
 

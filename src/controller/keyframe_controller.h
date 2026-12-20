@@ -5,6 +5,9 @@
 #include <optional>
 #include <cassert>
 
+#include <glog/logging.h>
+#include <fmt/format.h>
+
 #include "algo/key_match_selector.h"
 
 namespace controller
@@ -18,28 +21,21 @@ namespace controller
         {
             assert(!is_broken_);
 
-            auto keyframe = keymatch_selector_.Append(frame_data);
-            if (!keyframe)
+            auto keymatch_result = keymatch_selector_.Append(frame_data);
+
+            if (keymatch_result.matches < kMinKeymatches)
             {
-                keyframe_miss_++;
-                if (keyframe_miss_ >= kKeyframePatience)
-                {
-                    is_broken_ = true;
-                }
-            }
-            else
-            {
-                keyframe_miss_ = 0;
+                LOG(INFO) << fmt::format("Reference lost at Frame {}: {} matches, min {}", frame_data.id, keymatch_result.matches, kMinKeymatches);
+                is_broken_ = true;
             }
 
-            return keyframe;
+            return keymatch_result.frame_match;
         }
 
         void SetReference(const algo::FrameData &reference)
         {
             reference_ = reference;
             keymatch_selector_.SetReference(reference);
-            keyframe_miss_ = 0;
             is_broken_ = false;
         }
 
@@ -54,8 +50,7 @@ namespace controller
     private:
         algo::KeyMatchSelector &keymatch_selector_;
         std::optional<algo::FrameData> reference_;
-        const int kKeyframePatience = 30; // TODO: think if it should be computed in seconds
-        int keyframe_miss_ = 0;
+        const int kMinKeymatches = 200;
 
         bool is_broken_ = false;
     };

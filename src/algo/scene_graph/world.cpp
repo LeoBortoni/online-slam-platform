@@ -159,4 +159,15 @@ namespace algo
 
         return tracks;
     }
+
+    std::vector<FrameID> World::ListAllNodes() const
+    {
+        std::vector<FrameID> node_ids;
+        node_ids.reserve(nodes_.size());
+        for (auto &[id, node] : nodes_)
+        {
+            node_ids.push_back(id);
+        }
+        return node_ids;
+    }
 }

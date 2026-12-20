@@ -76,17 +76,18 @@ namespace algo
         return max_track_loss_ && candidate_count <= (1.0 - *max_track_loss_) * reference_peak_tracks_;
     }
 
-    std::optional<FrameMatch> KeyMatchSelector::Append(const FrameData &frame)
+    KeyMatchResult KeyMatchSelector::Append(const FrameData &frame)
     {
         if (!reference_)
         {
             LOG(WARNING) << "No reference has been set!";
-            return std::nullopt;
+            return {.frame_match = std::nullopt, .matches = 0};
         }
 
         std::vector<FeatureMatch> matches = features_matcher_.GetMatch(reference_->frame_features, frame.frame_features);
         std::vector<FeatureMatch> filtered = FilterMatchesByEpipolarGeometry(
             reference_->frame_features.feature_pts, frame.frame_features.feature_pts, matches);
+        int number_of_matches = static_cast<int>(filtered.size());
 
         auto [reference_pts, candidate_pts] = CorrespondencePoints(
             reference_->frame_features.feature_pts, frame.frame_features.feature_pts, filtered);
@@ -95,7 +96,7 @@ namespace algo
         if (!tracks_decayed && !IsKeyFrame(reference_pts, candidate_pts, criteria_))
         {
             // Didnt decay and is not keyframe: return.
-            return std::nullopt;
+            return {.frame_match = std::nullopt, .matches = number_of_matches};
         }
 
         LOG(INFO) << fmt::format("Keyframe {} -> {} ({} frames apart): {} matches{}",
@@ -109,6 +110,7 @@ namespace algo
                                   .features_match = std::move(filtered)};
         reference_peak_tracks_ = 0;
 
-        return keyframe_match;
+        return {.frame_match = keyframe_match, .matches = number_of_matches};
+        ;
     }
 }

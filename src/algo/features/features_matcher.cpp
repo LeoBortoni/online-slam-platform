@@ -11,7 +11,7 @@ namespace algo
 {
     namespace
     {
-        cv::Mat ToCvDescriptors(const Descriptors &descriptors)
+        cv::Mat ToCvDescriptors(const std::vector<Descriptor> &descriptors)
         {
             const int rows = static_cast<int>(descriptors.size());
             const int cols = static_cast<int>(descriptors.front().description.cols());
@@ -27,7 +27,7 @@ namespace algo
         }
     }
 
-    std::vector<FeatureMatch> FeaturesMatcher::GetMatch(const ImageFeatures &if1, const ImageFeatures &if2)
+    std::vector<FeatureMatch> FeaturesMatcher::GetMatch(const ImageFeatures &if1, const ImageFeatures &if2) const
     {
         if (if1.descriptors.empty() || if2.descriptors.size() < 2)
         {

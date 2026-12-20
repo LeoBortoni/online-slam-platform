@@ -16,7 +16,7 @@
 #include "algo/frame_processor.h"
 #include "algo/intrinsics.h"
 #include "algo/key_match_selector.h"
-#include "algo/odometry/relocalizer.h"
+#include "algo/scene_graph/relocalizer.h"
 #include "algo/scene_graph/graph_node_refiner.h"
 #include "algo/scene_graph/graph_sequencer.h"
 #include "algo/scene_graph/node_sequence_computer.h"
@@ -66,7 +66,7 @@ int main(int argc, char *argv[])
     algo::GraphSequencer graph_sequencer(intrinsics, node_sequence_computer, graph_node_refiner, options.refine_enabled);
 
     algo::SceneGraphBuilder scene_graph_builder(intrinsics, graph_sequencer);
-    algo::Relocalizer relocalizer(intrinsics, features_matcher);
+    algo::Relocalizer relocalizer(intrinsics, features_matcher, graph_node_refiner);
 
     asio::thread_pool pool(1);
     model::OnlineSlamModel online_slam_model(frame_provider, frame_processor, keyframe_controller,

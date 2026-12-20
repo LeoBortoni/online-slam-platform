@@ -8,13 +8,18 @@
 
 namespace algo
 {
+    struct KeyMatchResult
+    {
+        std::optional<FrameMatch> frame_match;
+        int matches;
+    };
     class KeyMatchSelector
     {
     public:
         KeyMatchSelector(IFeaturesMatcher &features_matcher, KeyFrameCriteria criteria, std::optional<double> max_track_loss)
             : features_matcher_(features_matcher), criteria_(criteria), max_track_loss_(max_track_loss) {}
 
-        std::optional<FrameMatch> Append(const FrameData &frame);
+        KeyMatchResult Append(const FrameData &frame);
         void SetReference(FrameData reference)
         {
             reference_ = std::move(reference);
