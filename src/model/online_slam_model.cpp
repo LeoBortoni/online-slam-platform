@@ -14,12 +14,12 @@ namespace model
     OnlineSlamModel::OnlineSlamModel(services::IFrameProvider &frame_provider,
                                      algo::IFrameProcessor &frame_processor,
                                      controller::KeyFrameController &keyframe_controller,
-                                     algo::SceneGraphBuilder &scene_graph_builder,
+                                     algo::WorldSequenceBuilder &world_sequence_builder,
                                      algo::Relocalizer &relocalizer)
         : frame_provider_(frame_provider),
           frame_processor_(frame_processor),
           keyframe_controller_(keyframe_controller),
-          scene_graph_builder_(scene_graph_builder),
+          world_sequence_builder_(world_sequence_builder),
           relocalizer_(relocalizer)
     {
     }
@@ -103,7 +103,7 @@ namespace model
             algo::ToFramesObservationMatches(*keyframe, keyframe_controller_.GetReference().frame_features, frame_data.frame_features);
         keyframe_controller_.SetReference(frame_data);
 
-        if (!scene_graph_builder_.Add(world_, match))
+        if (!world_sequence_builder_.Add(world_, match))
         {
             LOG(INFO) << fmt::format("Online SLAM initialization failed at frame {}: keyframe {} -> {} could not initialize the graph, restarting from frame {}",
                                      frame_data.id, keyframe->frame1, keyframe->frame2, frame_data.id);
@@ -136,7 +136,7 @@ namespace model
         const algo::FramesObsevationMatches match =
             algo::ToFramesObservationMatches(*keyframe, keyframe_controller_.GetReference().frame_features, frame_data.frame_features);
 
-        if (!scene_graph_builder_.Add(world_, match))
+        if (!world_sequence_builder_.Add(world_, match))
         {
             LOG(INFO) << fmt::format("Online SLAM lost at frame {}: keyframe {} -> {} could not extend the graph",
                                      frame_data.id, keyframe->frame1, keyframe->frame2);

@@ -9,7 +9,7 @@
 #include "algo/contracts/i_frame_processor.h"
 #include "algo/scene_graph/relocalizer.h"
 #include "controller/keyframe_controller.h"
-#include "algo/scene_graph/scene_graph_builder.h"
+#include "algo/scene_graph/world_sequence_builder.h"
 #include "algo/scene_graph/world.h"
 #include "services/contracts/i_frame_provider.h"
 #include "model/slam_snapshot.h"
@@ -23,7 +23,7 @@ namespace model
         OnlineSlamModel(services::IFrameProvider &frame_provider,
                         algo::IFrameProcessor &frame_processor,
                         controller::KeyFrameController &keyframe_controller,
-                        algo::SceneGraphBuilder &scene_graph_builder,
+                        algo::WorldSequenceBuilder &world_sequence_builder,
                         algo::Relocalizer &relocalizer);
 
         void Subscribe(asio::any_io_executor executor, std::function<void(SlamSnapshot &&)> on_snapshot);
@@ -38,7 +38,7 @@ namespace model
         services::IFrameProvider &frame_provider_;
         algo::IFrameProcessor &frame_processor_;
         controller::KeyFrameController &keyframe_controller_;
-        algo::SceneGraphBuilder &scene_graph_builder_;
+        algo::WorldSequenceBuilder &world_sequence_builder_;
         algo::Relocalizer &relocalizer_;
         algo::World world_;
         SlamState state_ = SlamState::kIdle;

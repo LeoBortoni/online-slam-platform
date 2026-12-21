@@ -9,7 +9,10 @@
 #include <glog/logging.h>
 #include <fmt/format.h>
 
-#include "algo/odometry/pnp.h"
+#include "algo/scene_graph/localizer.h"
+#include "algo/scene_graph/track_at.h"
+#include "algo/scene_graph/triangulate_new_tracks.h"
+#include "algo/frames_observation.h"
 
 namespace algo
 {
@@ -40,24 +43,13 @@ namespace algo
             return imf;
         }
 
-        struct Problem
+        LocalizationProblem BuildPnPProblem(FrameID frame_id,
+                                            const ImageFeatures &ref_if,
+                                            const World &world,
+                                            const std::vector<FrameID> &n_previous,
+                                            const IFeaturesMatcher &matcher)
         {
-            struct Item
-            {
-                TrackID track_id;
-                Eigen::Vector2d pt2d;
-                Eigen::Vector3d pt3d;
-                Descriptor descriptor;
-            };
-            std::vector<Item> items;
-        };
-
-        Problem BuildPnPProblem(const ImageFeatures &ref_if,
-                                const World &world,
-                                const std::vector<FrameID> &n_previous,
-                                const IFeaturesMatcher &matcher)
-        {
-            Problem problem;
+            LocalizationProblem problem{.frame_id = frame_id, .items = {}};
 
             for (FrameID prev_id : n_previous)
             {
@@ -84,67 +76,56 @@ namespace algo
 
             return problem;
         }
-
-        std::optional<PnPSolution> SolvePnPProblem(const Intrinsics &intrinsics, const Problem &pnp_problem)
-        {
-            Eigen::Matrix2Xd pts2d(2, pnp_problem.items.size());
-            Eigen::Matrix3Xd pts3d(3, pnp_problem.items.size());
-
-            for (Eigen::Index i = 0; const auto &item : pnp_problem.items)
-            {
-                pts2d.col(i) = item.pt2d;
-                pts3d.col(i) = item.pt3d;
-                ++i;
-            }
-
-            std::optional<PnPSolution> pnp_solution = SolvePnP(intrinsics, pts2d, pts3d);
-
-            if (pnp_solution.has_value())
-            {
-                LOG(INFO) << fmt::format("Relocalization PnP solution: {}/{} inliers, Reprojection Error: mean = {:.2f}, std = {:.2f}",
-                                         pnp_solution->inliers.size(), pnp_problem.items.size(), pnp_solution->mean_err, pnp_solution->std_err);
-            }
-
-            return pnp_solution;
-        }
-
-        Node BuildNode(FrameID frame_id, const Problem &pnp_problem, const PnPSolution &pnp_solution)
-        {
-            Node node{.id = frame_id, .pose = CameraPose(pnp_solution.T, pnp_solution.R), .observations = {}};
-
-            for (size_t inlier : pnp_solution.inliers)
-            {
-                const Problem::Item &item = pnp_problem.items[inlier];
-                Observation obs{.id = frame_id, .pt2d = item.pt2d, .descriptor = item.descriptor};
-                node.observations.insert_or_assign(item.track_id, std::move(obs));
-            }
-
-            const Eigen::Vector3d centre = node.pose.CentreInWorld();
-            LOG(INFO) << fmt::format("Relocalization Node {}: {} tracks observed, centre ({:.2f}, {:.2f}, {:.2f})",
-                                     node.id, node.observations.size(), centre.x(), centre.y(), centre.z());
-
-            return node;
-        }
     }
 
     Relocalizer::Relocalizer(const Intrinsics &intrinsics, IFeaturesMatcher &matcher, GraphNodeRefiner &node_refiner, size_t min_new_obs)
         : min_new_obs_(min_new_obs), intrinsics_(intrinsics), matcher_(matcher), node_refiner_(node_refiner) {}
+
+    void Relocalizer::Triangulate(World &world, const FrameData &reference, const FrameData &candidate) const
+    {
+        const Node reference_node = world.GetNode(reference.id);
+        const Node candidate_node = world.GetNode(candidate.id);
+
+        auto is_tracked = [&](const FeatureMatch &match)
+        {
+            const FeaturePoint &pt1 = reference.frame_features.feature_pts[match.feature_1_idx];
+            const FeaturePoint &pt2 = candidate.frame_features.feature_pts[match.feature_2_idx];
+            return TrackAt(reference_node, Eigen::Vector2d(pt1.x, pt1.y)) || TrackAt(candidate_node, Eigen::Vector2d(pt2.x, pt2.y));
+        };
+
+        FrameMatch frame_matches{.frame1 = reference.id,
+                                 .frame2 = candidate.id,
+                                 .features_match = matcher_.GetMatch(
+                                     reference.frame_features,
+                                     candidate.frame_features)};
+        const size_t match_count = frame_matches.features_match.size();
+        std::erase_if(frame_matches.features_match, is_tracked);
+
+        LOG(INFO) << fmt::format("Relocalization triangulation against Node {}: {} matches, {} untracked",
+                                 reference.id, match_count, frame_matches.features_match.size());
+
+        TriangulateNewTracks(world,
+                             intrinsics_,
+                             ToFramesObservationMatches(frame_matches,
+                                                        reference.frame_features,
+                                                        candidate.frame_features));
+    }
 
     bool Relocalizer::Relocalize(World &world, const FrameData &reference, const FrameData &candidate)
     {
         constexpr int kNeightbours = 4;
         std::vector<FrameID> n_previous = TakeNBefore(world.ListAllNodes(), candidate.id, kNeightbours);
 
-        Problem pnp_problem = BuildPnPProblem(candidate.frame_features, world, n_previous, matcher_);
-        std::optional<PnPSolution> pnp_solution = SolvePnPProblem(intrinsics_, pnp_problem);
+        LocalizationProblem problem = BuildPnPProblem(candidate.id, candidate.frame_features, world, n_previous, matcher_);
+        std::optional<Localization> localization = Localize(intrinsics_, problem);
 
-        if (!pnp_solution.has_value())
+        if (!localization.has_value())
         {
             LOG(INFO) << fmt::format("Relocalization failed at Frame {}: no PnP solution", candidate.id);
             return false;
         }
 
-        Node new_node = BuildNode(candidate.id, pnp_problem, *pnp_solution);
+        Node new_node{.id = candidate.id, .pose = localization->pose, .observations = std::move(localization->observations)};
 
         // The same track can be matched from several nodes, so the inliers are more than the observations.
         if (new_node.observations.size() < min_new_obs_)
@@ -154,6 +135,7 @@ namespace algo
         }
 
         world.AddNode(new_node);
+        Triangulate(world, reference, candidate);
         node_refiner_.RefineGraphNode(world, candidate.id);
 
         return true;

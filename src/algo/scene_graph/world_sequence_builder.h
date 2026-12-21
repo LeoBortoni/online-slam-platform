@@ -5,20 +5,20 @@
 #include "algo/frames_observation.h"
 #include "algo/scene_graph/world.h"
 #include "algo/scene_graph/first_node_computer.h"
-#include "algo/scene_graph/graph_sequencer.h"
+#include "algo/scene_graph/node_sequence_localizer.h"
 
 namespace algo
 {
-    class SceneGraphBuilder
+    class WorldSequenceBuilder
     {
     public:
-        SceneGraphBuilder(const Intrinsics &intrinsics,
-                          GraphSequencer &graph_sequencer);
+        WorldSequenceBuilder(const Intrinsics &intrinsics,
+                             NodeSequenceLocalizer &node_sequence_localizer);
 
         bool Add(World &world, const FramesObsevationMatches &match);
 
     private:
         const Intrinsics intrinsics_;
-        GraphSequencer &graph_sequencer_;
+        NodeSequenceLocalizer &node_sequence_localizer_;
     };
 }

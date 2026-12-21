@@ -42,14 +42,17 @@ add_library(algo
     scene_graph/world.cpp
     scene_graph/first_node_computer.h
     scene_graph/first_node_computer.cpp
-    scene_graph/node_sequence_computer.h
-    scene_graph/node_sequence_computer.cpp
-    scene_graph/graph_sequencer.h
-    scene_graph/graph_sequencer.cpp
-    scene_graph/scene_graph_builder.h
-    scene_graph/scene_graph_builder.cpp
+    scene_graph/node_sequence_localizer.h
+    scene_graph/node_sequence_localizer.cpp
+    scene_graph/world_sequence_builder.h
+    scene_graph/world_sequence_builder.cpp
     scene_graph/graph_node_refiner.h
     scene_graph/graph_node_refiner.cpp
+    scene_graph/localizer.h
+    scene_graph/localizer.cpp
+    scene_graph/triangulate_new_tracks.h
+    scene_graph/triangulate_new_tracks.cpp
+    scene_graph/track_at.h
     key_match_selector.cpp
     key_match_selector.h
     log_node_error.h

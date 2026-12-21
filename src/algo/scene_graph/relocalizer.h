@@ -10,11 +10,13 @@ namespace algo
     class Relocalizer
     {
     public:
-        Relocalizer(const Intrinsics &intrinsics, IFeaturesMatcher &matcher, GraphNodeRefiner &node_refiner, size_t min_new_obs = 21);
+        Relocalizer(const Intrinsics &intrinsics, IFeaturesMatcher &matcher, GraphNodeRefiner &node_refiner, size_t min_new_obs = 18);
 
         bool Relocalize(World &world, const FrameData &reference, const FrameData &frame_data);
 
     private:
+        void Triangulate(World &world, const FrameData &reference, const FrameData &candidate) const;
+
         size_t min_new_obs_;
         const Intrinsics &intrinsics_;
         IFeaturesMatcher &matcher_;

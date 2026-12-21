@@ -17,8 +17,10 @@ namespace algo
                                         const Eigen::Matrix2Xd &pts2d,
                                         const Eigen::Matrix3Xd &pts3d)
     {
-        if (pts3d.cols() < 6)
+        constexpr size_t kMinPoints = 6;
+        if (static_cast<size_t>(pts3d.cols()) < kMinPoints)
         {
+            LOG(INFO) << fmt::format("PnP rejected: {} 3D-2D pairs, min {}", pts3d.cols(), kMinPoints);
             return std::nullopt;
         }
 
@@ -35,8 +37,10 @@ namespace algo
         bool success = cv::solvePnPRansac(pts3d_cv, pts2d_cv, K, cv::noArray(),
                                           rvec, tvec, false, 2000, 3.0f, 0.99, cv_inliers);
 
-        if (!success || cv_inliers.size() < 6)
+        if (!success || cv_inliers.size() < kMinPoints)
         {
+            LOG(INFO) << fmt::format("PnP failed: RANSAC {}, {}/{} inliers, min {}",
+                                     success ? "converged" : "did not converge", cv_inliers.size(), pts2d.cols(), kMinPoints);
             return std::nullopt;
         }
 

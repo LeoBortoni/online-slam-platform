@@ -1,22 +1,22 @@
-#include "algo/scene_graph/scene_graph_builder.h"
+#include "algo/scene_graph/world_sequence_builder.h"
 
 #include <optional>
 #include <utility>
 
 namespace algo
 {
-    SceneGraphBuilder::SceneGraphBuilder(const Intrinsics &intrinsics,
-                                         GraphSequencer &graph_sequencer)
+    WorldSequenceBuilder::WorldSequenceBuilder(const Intrinsics &intrinsics,
+                                               NodeSequenceLocalizer &node_sequence_localizer)
         : intrinsics_(intrinsics),
-          graph_sequencer_(graph_sequencer)
+          node_sequence_localizer_(node_sequence_localizer)
     {
     }
 
-    bool SceneGraphBuilder::Add(World &world, const FramesObsevationMatches &match)
+    bool WorldSequenceBuilder::Add(World &world, const FramesObsevationMatches &match)
     {
         if (!world.Empty())
         {
-            return graph_sequencer_.Extend(world, match);
+            return node_sequence_localizer_.LocalizeSequence(world, match);
         }
 
         std::optional<InitialNodes> initial_nodes = ComputeFirstNodes(intrinsics_, match);
