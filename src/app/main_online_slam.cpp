@@ -24,6 +24,7 @@
 #include "model/online_slam_model.h"
 #include "services/video_frame_provider.h"
 #include "visualizer/online_slam_visualizer.h"
+#include "visualizer/scene.h"
 
 int main(int argc, char *argv[])
 {
@@ -69,7 +70,10 @@ int main(int argc, char *argv[])
     asio::thread_pool pool(1);
     model::OnlineSlamModel online_slam_model(frame_provider, frame_processor, keyframe_controller,
                                              world_sequence_builder, relocalizer);
-    visualizer::OnlineSlamVisualizer online_slam_visualizer(intrinsics);
+    visualizer::OnlineSlamVisualizer online_slam_visualizer(
+        visualizer::CameraIntrinsics{.matrix = intrinsics.K().cast<float>(),
+                                     .width = static_cast<int>(intrinsics.Width()),
+                                     .height = static_cast<int>(intrinsics.Height())});
 
     online_slam_model.Subscribe(asio::make_strand(pool), [&online_slam_visualizer](const model::SlamSnapshot &snapshot)
                                 { online_slam_visualizer.Show(snapshot); });

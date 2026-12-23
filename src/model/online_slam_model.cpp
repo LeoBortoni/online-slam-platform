@@ -1,13 +1,16 @@
 #include "model/online_slam_model.h"
 
+#include <algorithm>
+#include <iterator>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include <fmt/format.h>
 #include <glog/logging.h>
 
 #include "algo/frames_observation.h"
-#include "model/graph_snapshotter.h"
+#include "model/world_update.h"
 
 namespace model
 {
@@ -47,16 +50,24 @@ namespace model
             state_ = next;
         };
 
+        const auto take_world_update = [this](const std::vector<algo::FrameID> &previous_nodes)
+        {
+            std::vector<algo::FrameID> new_nodes;
+            std::ranges::set_difference(world_.ListAllNodes(), previous_nodes, std::back_inserter(new_nodes));
+            return TakeWorldUpdate(world_, new_nodes);
+        };
+
         while (std::optional<services::Frame> frame = frame_provider_.Next())
         {
             algo::ProcessedFrame processed = frame_processor_.ProcessFrame(frame->image, frame->id);
+            const std::vector<algo::FrameID> previous_nodes = world_.ListAllNodes();
 
             if (state_ == SlamState::kInitializing)
             {
                 transit_to(TransitOnInitLocalize(processed.frame_data), frame->id);
                 snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},
                                                 .state = state_,
-                                                .graph = TakeGraphSnapshot(world_)});
+                                                .world_update = take_world_update(previous_nodes)});
                 continue;
             }
 
@@ -72,7 +83,7 @@ namespace model
 
             snapshots_.Publish(SlamSnapshot{.frame = services::Frame{.id = frame->id, .image = std::move(processed.image)},
                                             .state = state_,
-                                            .graph = TakeGraphSnapshot(world_)});
+                                            .world_update = take_world_update(previous_nodes)});
         }
 
         LOG(INFO) << fmt::format("Online SLAM finished with {} nodes", world_.AllNodes().size());
@@ -105,7 +116,7 @@ namespace model
 
         if (!world_sequence_builder_.Add(world_, match))
         {
-            LOG(INFO) << fmt::format("Online SLAM initialization failed at frame {}: keyframe {} -> {} could not initialize the graph, restarting from frame {}",
+            LOG(INFO) << fmt::format("Online SLAM initialization failed at frame {}: keyframe {} -> {} could not initialize the world, restarting from frame {}",
                                      frame_data.id, keyframe->frame1, keyframe->frame2, frame_data.id);
             return SlamState::kInitializing;
         }
@@ -138,7 +149,7 @@ namespace model
 
         if (!world_sequence_builder_.Add(world_, match))
         {
-            LOG(INFO) << fmt::format("Online SLAM lost at frame {}: keyframe {} -> {} could not extend the graph",
+            LOG(INFO) << fmt::format("Online SLAM lost at frame {}: keyframe {} -> {} could not extend the world",
                                      frame_data.id, keyframe->frame1, keyframe->frame2);
             return SlamState::kLost;
         }

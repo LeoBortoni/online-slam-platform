@@ -1,11 +1,10 @@
 add_library(model
-    graph_snapshot.h
-    graph_snapshotter.h
-    graph_snapshotter.cpp
     online_slam_model.h
     online_slam_model.cpp
     slam_snapshot.h
     slam_state.h
+    world_update.h
+    world_update.cpp
     )
 
 target_link_libraries(
