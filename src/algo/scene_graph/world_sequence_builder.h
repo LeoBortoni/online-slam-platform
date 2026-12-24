@@ -13,11 +13,13 @@ namespace algo
     {
     public:
         WorldSequenceBuilder(const Intrinsics &intrinsics,
-                             NodeSequenceLocalizer &node_sequence_localizer);
+                             NodeSequenceLocalizer &node_sequence_localizer,
+                             size_t world_min_init_tracks = 50);
 
         bool Add(World &world, const FramesObsevationMatches &match);
 
     private:
+        size_t world_min_init_tracks_;
         const Intrinsics intrinsics_;
         NodeSequenceLocalizer &node_sequence_localizer_;
     };

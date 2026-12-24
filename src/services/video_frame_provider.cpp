@@ -12,6 +12,8 @@ namespace services
         {
             LOG(ERROR) << fmt::format("Could not open video {}", video_filepath);
         }
+
+        capture_.set(cv::CAP_PROP_ORIENTATION_AUTO, 1);
     }
 
     std::optional<Frame> VideoFrameProvider::Next()

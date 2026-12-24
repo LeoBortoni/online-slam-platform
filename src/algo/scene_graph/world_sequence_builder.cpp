@@ -6,8 +6,10 @@
 namespace algo
 {
     WorldSequenceBuilder::WorldSequenceBuilder(const Intrinsics &intrinsics,
-                                               NodeSequenceLocalizer &node_sequence_localizer)
-        : intrinsics_(intrinsics),
+                                               NodeSequenceLocalizer &node_sequence_localizer,
+                                               size_t world_min_init_tracks)
+        : world_min_init_tracks_(world_min_init_tracks),
+          intrinsics_(intrinsics),
           node_sequence_localizer_(node_sequence_localizer)
     {
     }
@@ -21,7 +23,7 @@ namespace algo
 
         std::optional<InitialNodes> initial_nodes = ComputeFirstNodes(intrinsics_, match);
 
-        if (!initial_nodes)
+        if (!initial_nodes || initial_nodes->tracks.size() < world_min_init_tracks_)
         {
             return false;
         }
